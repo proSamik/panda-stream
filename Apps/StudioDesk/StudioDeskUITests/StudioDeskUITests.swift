@@ -73,13 +73,13 @@ final class StudioDeskUITests: XCTestCase {
     @MainActor
     func testTappingSourcesOpensFloatingPickers() throws {
         launchApp()
-        let mac = app.otherElements["macMonitor"]
-        XCTAssertTrue(mac.waitForExistence(timeout: 10))
-        mac.tap()
+        let changeScreen = app.buttons["macChange"]
+        XCTAssertTrue(changeScreen.waitForExistence(timeout: 10))
+        changeScreen.tap()
         XCTAssertTrue(app.staticTexts["No Mac connected"].waitForExistence(timeout: 5))
         dismissPopover(showing: app.staticTexts["No Mac connected"])
 
-        app.otherElements["cameraMonitor"].tap()
+        app.buttons["cameraChange"].tap()
         XCTAssertTrue(app.buttons["Automatic"].waitForExistence(timeout: 5))   // iPad section
         XCTAssertTrue(app.buttons["Off"].exists)
         dismissPopover(showing: app.buttons["Automatic"])
@@ -136,7 +136,11 @@ final class StudioDeskUITests: XCTestCase {
     func testSavingStreamKeyEnablesGoLiveWithConfirmation() throws {
         launchApp()
         app.buttons["openSettings"].tap()
+        XCTAssertTrue(app.buttons["doneSettings"].waitForExistence(timeout: 5))
+        // The Mac sections come first in Settings, so the key field starts below the fold
+        // (a Form only creates rows that are on screen).
         let field = app.secureTextFields["streamKeyField"]
+        for _ in 0 ..< 8 where !(field.exists && field.isHittable) { app.swipeUp() }
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("live_test_key_123\n") // Return saves, like the Save Key button
