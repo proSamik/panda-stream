@@ -18,6 +18,8 @@ nonisolated final class CameraSource: NSObject, VideoSource, AVCaptureVideoDataO
     private let frames = LatestFrame()
     private var observers: [NSObjectProtocol] = []
     private var currentDevice: AVCaptureDevice?
+    /// The camera the user picked; `nil` = pick the best one automatically (USB first).
+    private var preferredID: String?
     /// Keeps the image level whatever way the iPad (or a built-in camera) is turned.
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var rotationObservation: NSKeyValueObservation?
@@ -67,10 +69,20 @@ nonisolated final class CameraSource: NSObject, VideoSource, AVCaptureVideoDataO
 
     // MARK: - Private (on `queue`)
 
-    /// External (USB/UVC) cameras win over the built-in one.
+    /// Uses a specific iPad camera from now on (`nil` = automatic). Starts the session if needed.
+    func select(deviceID: String?) {
+        queue.async {
+            self.preferredID = deviceID
+            self.selectBestDevice()
+            if !self.session.isRunning { self.session.startRunning() }
+        }
+    }
+
+    /// The chosen camera if present, otherwise external (USB/UVC) cameras win over the built-in one.
     private func selectBestDevice() {
         let devices = Self.availableDevices()
-        let best = devices.first { $0.deviceType == .external } ?? devices.first { $0.position == .front } ?? devices.first
+        let best = devices.first { $0.uniqueID == preferredID } ?? devices.first { $0.deviceType == .external }
+            ?? devices.first { $0.position == .front } ?? devices.first
         guard best?.uniqueID != currentDevice?.uniqueID else { return }
 
         session.beginConfiguration()
