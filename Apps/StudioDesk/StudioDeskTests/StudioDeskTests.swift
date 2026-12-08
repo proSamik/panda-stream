@@ -282,3 +282,79 @@ struct SourceChoiceTests {
         }
     }
 }
+
+struct LiveChatTests {
+    @Test func parsesTwitchMessageWithTags() throws {
+        let line = "@badges=moderator/1;color=#1E90FF;display-name=Viewer_1;id=abc-123;mod=1 :viewer_1!viewer_1@viewer_1.tmi.twitch.tv PRIVMSG #licofis :hello world: nice stream"
+        guard case let .message(message) = TwitchIRC.parse(line) else { Issue.record("not a message"); return }
+        #expect(message.author == "Viewer_1")
+        #expect(message.text == "hello world: nice stream")
+        #expect(message.color == "#1E90FF")
+        #expect(message.isModerator)
+        #expect(message.platform == .twitch)
+        #expect(message.id == "Twitch:abc-123")
+    }
+
+    @Test func twitchPingAndOtherLines() {
+        #expect(TwitchIRC.parse("PING :tmi.twitch.tv") == .ping(":tmi.twitch.tv"))
+        #expect(TwitchIRC.parse(":tmi.twitch.tv 001 justinfan1 :Welcome") == .other)
+        #expect(TwitchIRC.parse("garbage") == .other)
+        #expect(TwitchIRC.parse("@color=bogus :a!a@a PRIVMSG #c :x").messageColor == nil)   // invalid colour ignored
+    }
+
+    @Test func twitchChannelNamesAreSanitised() {
+        #expect(TwitchIRC.channel("@Licofis") == "licofis")
+        #expect(TwitchIRC.channel(" #licofis ") == "licofis")
+        #expect(TwitchIRC.channel("bad name") == nil)
+        #expect(TwitchIRC.channel("x\r\nJOIN #evil") == nil)        // no IRC injection
+        #expect(TwitchIRC.channel(String(repeating: "a", count: 26)) == nil)
+    }
+
+    @Test func youtubeVideoLinks() {
+        #expect(YouTubeAPI.videoID(from: "dQw4w9WgXcQ") == "dQw4w9WgXcQ")
+        #expect(YouTubeAPI.videoID(from: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1") == "dQw4w9WgXcQ")
+        #expect(YouTubeAPI.videoID(from: "https://youtu.be/dQw4w9WgXcQ") == "dQw4w9WgXcQ")
+        #expect(YouTubeAPI.videoID(from: "https://www.youtube.com/live/dQw4w9WgXcQ?si=x") == "dQw4w9WgXcQ")
+        #expect(YouTubeAPI.videoID(from: "https://evil.example.com/watch?v=dQw4w9WgXcQ") == nil)
+        #expect(YouTubeAPI.videoID(from: "not a link") == nil)
+    }
+
+    @Test func youtubeMessagesDecode() throws {
+        let json = """
+        {"nextPageToken":"p2","pollingIntervalMillis":4000,"items":[
+          {"id":"m1","snippet":{"displayMessage":"first!","publishedAt":"2026-12-08T10:00:00Z"},
+           "authorDetails":{"displayName":"Ana","isChatOwner":false,"isChatModerator":true}},
+          {"id":"m2","snippet":{"publishedAt":"2026-12-08T10:00:01Z"},"authorDetails":{"displayName":"Sys"}}]}
+        """
+        let page = try YouTubeAPI.decoder().decode(YouTubeAPI.MessageList.self, from: Data(json.utf8))
+        let messages = YouTubeAPI.messages(from: page)
+        #expect(page.pollingIntervalMillis == 4_000)
+        #expect(messages.count == 1)                      // entries without text are skipped
+        #expect(messages.first?.author == "Ana")
+        #expect(messages.first?.isModerator == true)
+        #expect(messages.first?.platform == .youtube)
+    }
+
+    @Test func chatLogDeduplicatesAndCaps() {
+        var log = ChatLog()
+        let one = ChatMessage(id: "1", platform: .twitch, author: "a", text: "x")
+        log.append([one, one])
+        #expect(log.messages.count == 1)
+        log.append((0 ..< ChatLog.capacity + 50).map { ChatMessage(id: "n\($0)", platform: .youtube, author: "b", text: "y") })
+        #expect(log.messages.count == ChatLog.capacity)
+        #expect(log.messages.last?.id == "YouTube:n\(ChatLog.capacity + 49)")
+    }
+
+    @Test func youtubeHandlesNormalise() {
+        #expect(LiveChat.normalizedHandle("samikpro") == "@samikpro")
+        #expect(LiveChat.normalizedHandle("@samikpro") == "@samikpro")
+        #expect(LiveChat.normalizedHandle("https://www.youtube.com/@samikpro") == "@samikpro")
+        #expect(LiveChat.normalizedHandle("  ") == "")
+    }
+}
+
+private extension TwitchIRC.Line {
+    var messageColor: String? {
+        if case let .message(message) = self { message.color } else { nil }
+    }
+}
