@@ -27,6 +27,9 @@ nonisolated struct StaticContent: Codable, Hashable, Sendable {
     var background: RGBAColor
     var foreground: RGBAColor = .white
     var text: String?
+    /// File name of a user image in Application Support (e.g. a custom Be Right Back screen).
+    /// Drawn to fill the frame instead of the text. A new upload gets a new name.
+    var imageFile: String?
 }
 
 nonisolated enum LayerSource: Codable, Hashable, Sendable {
@@ -78,10 +81,11 @@ extension StudioScene {
         Layer(source: .camera),
     ])
 
+    /// Tight margins and a small gap so both sources are as large as the frame allows.
     nonisolated static let sideBySide = StudioScene(id: "side", name: "Side by Side", symbol: "rectangle.split.2x1", layers: [
         Layer(source: .content(StaticContent(background: .studio))),
-        Layer(source: .mac, destination: NormalizedRect(x: 0.02, y: 0.2, width: 0.62, height: 0.6)),
-        Layer(source: .camera, destination: NormalizedRect(x: 0.66, y: 0.2, width: 0.32, height: 0.6), cornerRadius: 0.06,
+        Layer(source: .mac, destination: NormalizedRect(x: 0.01, y: 0.08, width: 0.655, height: 0.84)),
+        Layer(source: .camera, destination: NormalizedRect(x: 0.675, y: 0.08, width: 0.315, height: 0.84), cornerRadius: 0.04,
               keepsAspect: false),
     ])
 
@@ -90,4 +94,23 @@ extension StudioScene {
     ])
 
     nonisolated static let builtIn: [StudioScene] = [.screenOnly, .screenWithCamera, .cameraOnly, .sideBySide, .beRightBack]
+
+    /// Bumped whenever the built-in scenes change, so older saved copies are replaced.
+    nonisolated static let builtInVersion = 2
+}
+
+extension StudioScene {
+    /// The top-most movable layer (anything not covering the whole frame) under `point` (0…1).
+    nonisolated func movableLayer(at point: CGPoint) -> Layer.ID? {
+        layers.last { $0.destination != .unit && $0.destination.cgRect.contains(point) }?.id
+    }
+
+    /// Moves a layer's destination so it starts at `origin`, kept fully inside the frame.
+    nonisolated mutating func move(_ id: Layer.ID, to origin: CGPoint) {
+        guard let index = layers.firstIndex(where: { $0.id == id }) else { return }
+        let d = layers[index].destination
+        layers[index].destination = NormalizedRect(x: min(max(origin.x, 0), 1 - d.width),
+                                                   y: min(max(origin.y, 0), 1 - d.height),
+                                                   width: d.width, height: d.height)
+    }
 }
