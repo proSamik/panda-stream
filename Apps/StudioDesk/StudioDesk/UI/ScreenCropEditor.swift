@@ -41,7 +41,7 @@ struct ScreenCropEditor: View {
                     ForEach(Corner.allCases, id: \.self) { corner in
                         handle
                             .position(corner.point(in: frame))
-                            .gesture(drag(size: size) { start, dx, dy in corner.resize(start, dx: dx, dy: dy) })
+                            .gesture(drag(size: size) { start, dx, dy in corner.resize(start, dx: dx, dy: dy, minimum: ScreenCrop.minimumSize) })
                     }
                 }
             }
@@ -84,33 +84,5 @@ struct ScreenCropEditor: View {
                 crop.rect = ScreenCrop.clamped(next)
             }
             .onEnded { _ in dragStart = nil }
-    }
-}
-
-private enum Corner: CaseIterable {
-    case topLeft, topRight, bottomLeft, bottomRight
-
-    func point(in frame: CGRect) -> CGPoint {
-        switch self {
-        case .topLeft: CGPoint(x: frame.minX, y: frame.minY)
-        case .topRight: CGPoint(x: frame.maxX, y: frame.minY)
-        case .bottomLeft: CGPoint(x: frame.minX, y: frame.maxY)
-        case .bottomRight: CGPoint(x: frame.maxX, y: frame.maxY)
-        }
-    }
-
-    /// Moves this corner by (dx, dy) and keeps the opposite corner fixed.
-    func resize(_ r: NormalizedRect, dx: Double, dy: Double) -> NormalizedRect {
-        var minX = r.x, minY = r.y, maxX = r.x + r.width, maxY = r.y + r.height
-        switch self {
-        case .topLeft: minX += dx; minY += dy
-        case .topRight: maxX += dx; minY += dy
-        case .bottomLeft: minX += dx; maxY += dy
-        case .bottomRight: maxX += dx; maxY += dy
-        }
-        let gap = ScreenCrop.minimumSize
-        minX = min(max(minX, 0), maxX - gap); maxX = max(min(maxX, 1), minX + gap)
-        minY = min(max(minY, 0), maxY - gap); maxY = max(min(maxY, 1), minY + gap)
-        return NormalizedRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 }
