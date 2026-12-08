@@ -11,6 +11,12 @@ struct SceneBar: View {
     @Environment(StudioModel.self) private var model
 
     var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            sceneButtons
+        }
+    }
+
+    private var sceneButtons: some View {
         HStack(spacing: 12) {
             ForEach(model.scenes) { scene in
                 SceneButton(scene: scene, isProgram: scene.id == model.programSceneID, isPreview: scene.id == model.previewSceneID)
@@ -34,7 +40,7 @@ private struct SceneButton: View {
             Image(systemName: scene.symbol).font(.title2)
             Text(scene.name).font(.callout.weight(.semibold)).lineLimit(1)
         }
-        .frame(maxWidth: .infinity, minHeight: 84)
+        .frame(minWidth: 120, maxWidth: .infinity, minHeight: 84)
         .background(isProgram ? Color.red.opacity(0.85) : isPreview ? Color.green.opacity(0.35) : Color.secondary.opacity(0.15),
                     in: RoundedRectangle(cornerRadius: 14))
         .foregroundStyle(isProgram ? .white : .primary)
