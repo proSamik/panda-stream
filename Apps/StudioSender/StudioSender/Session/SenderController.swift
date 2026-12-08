@@ -52,6 +52,7 @@ final class SenderController {
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "StudioSender", category: "session")
     private let trust: TrustStore
     private let identity: DeviceIdentity?
+    private let captureQueue = SerialTaskQueue()
     private var endpoint: SenderEndpoint?
     private var capture: CaptureEngine?
     private var input: InputMonitor?
@@ -240,7 +241,17 @@ final class SenderController {
     }
 
     /// Starts or stops capture so it matches: iPad asked for it AND not paused locally.
+    /// Changes run one at a time and each decides from the state when it runs, so a stop that is
+    /// still finishing can't undo a start that came after it (quick iPad reconnects).
     private func syncCapture() async {
+        await captureQueue.run { [weak self] in await self?.reconcileCapture() }
+    }
+
+    private func syncCameraCapture() async {
+        await captureQueue.run { [weak self] in await self?.reconcileCamera() }
+    }
+
+    private func reconcileCapture() async {
         let shouldCapture = iPadWantsStream && !isPaused && connectedName != nil
         if shouldCapture == isCapturing { return broadcastState() }
         if shouldCapture {
@@ -263,12 +274,12 @@ final class SenderController {
             isCapturing = false
             if let name = connectedName { status = .connected(name) }
         }
-        await syncCameraCapture()
+        await reconcileCamera()
         broadcastState()
     }
 
     /// Camera and mic run only while the iPad streams, nothing is paused and privacy is off.
-    private func syncCameraCapture() async {
+    private func reconcileCamera() async {
         let active = iPadWantsStream && !isPaused && !isPrivate && connectedName != nil
         let camera = active ? cameraID : nil
         let microphone = active ? microphoneID : nil
