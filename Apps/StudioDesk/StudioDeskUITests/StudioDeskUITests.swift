@@ -53,8 +53,7 @@ final class StudioDeskUITests: XCTestCase {
         let field = app.secureTextFields["streamKeyField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
-        field.typeText("live_test_key_123")
-        app.buttons["saveStreamKey"].tap()
+        field.typeText("live_test_key_123\n") // Return saves, like the Save Key button
         XCTAssertTrue(app.descendants(matching: .any)["streamKeySaved"].waitForExistence(timeout: 5))
         app.buttons["doneSettings"].tap()
 
