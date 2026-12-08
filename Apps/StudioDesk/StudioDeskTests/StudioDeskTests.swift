@@ -381,7 +381,9 @@ struct StudioUXTests {
         #expect(crop.toFull(NormalizedPoint(x: 0.5, y: 0.5)) == NormalizedPoint(x: 0.75, y: 0.25))
         let zoom = crop.toFull(NormalizedRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
         #expect(zoom == NormalizedRect(x: 0.625, y: 0.125, width: 0.25, height: 0.25))
-        #expect(ScreenCrop.clamped(NormalizedRect(x: 0.99, y: 0.99, width: 0.01, height: 0.01)).width == ScreenCrop.minimumSize)
+        let tiny = ScreenCrop.clamped(NormalizedRect(x: 0.99, y: 0.99, width: 0.01, height: 0.01))
+        #expect(abs(tiny.width - ScreenCrop.minimumSize) < 1e-9)                         // grown to the minimum…
+        #expect(tiny.x + tiny.width <= 1 + 1e-9)                                          // …and kept on screen
     }
 
     @Test func cameraBubbleDragsAndStaysInFrame() throws {
@@ -433,7 +435,7 @@ struct BubbleEditingTests {
         let bigger = Corner.topLeft.resize(bubble, dx: -0.1, dy: -0.1, minimum: 0.08)
         #expect(abs(bigger.width - 0.3) < 1e-9 && abs(bigger.x + bigger.width - 0.9) < 1e-9)   // bottom-right fixed
         let tiny = Corner.bottomRight.resize(bubble, dx: -0.5, dy: -0.5, minimum: 0.08)
-        #expect(abs(tiny.width - 0.08) < 1e-9 && tiny.x == 0.7)                                  // never smaller than 8 %
+        #expect(abs(tiny.width - 0.08) < 1e-9 && abs(tiny.x - 0.7) < 1e-9)                                  // never smaller than 8 %
         let huge = Corner.bottomRight.resize(bubble, dx: 1, dy: 1, minimum: 0.08)
         #expect(huge.x + huge.width <= 1 + 1e-9)                                                 // never off-frame
     }
