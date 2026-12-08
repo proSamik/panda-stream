@@ -43,15 +43,31 @@ final class StudioModel {
     var zoom = ZoomSettings() {
         didSet {
             animator.settings = zoom
-            if !isUITesting, let data = try? JSONEncoder().encode(zoom) { UserDefaults.standard.set(data, forKey: Self.zoomKey) }
+            Self.zoomPreference.save(zoom)
         }
     }
-    private static let zoomKey = "zoomSettings.v1"
+    private static let zoomPreference = StoredPreference<ZoomSettings>(key: "zoomSettings.v1")
 
-    // MARK: Camera
-    private(set) var cameraName: String?
-    private(set) var cameraState: SourceState = .unavailable("Starting…")
-    private(set) var cameraFPS = 0
+    // MARK: Camera & microphone choice (Mac or iPad)
+    /// `nil` until the Mac's devices are known: then the MacBook camera becomes the default.
+    private(set) var cameraChoice: DeviceChoice?
+    private(set) var micChoice: DeviceChoice = .iPad(id: nil)
+    /// Mac system audio is streamed by default; turning it off stops capture on the Mac.
+    var macSystemAudio = true {
+        didSet {
+            Self.systemAudioPreference.save(macSystemAudio)
+            mac?.session.send(.setSystemAudio(macSystemAudio))
+            applyAudioSettings()
+        }
+    }
+    private(set) var macDevices = DeviceList()
+    private(set) var iPadCameraName: String?
+    private(set) var iPadCameraState: SourceState = .unavailable("Starting…")
+    private var iPadCameraFPS = 0
+    private var macCameraFPS = 0
+    private static let cameraPreference = StoredPreference<DeviceChoice>(key: "cameraChoice.v1")
+    private static let micPreference = StoredPreference<DeviceChoice>(key: "micChoice.v1")
+    private static let systemAudioPreference = StoredPreference<Bool>(key: "macSystemAudio.v1")
 
     // MARK: Audio
     var micGain: Float = 1 { didSet { applyAudioSettings() } }
@@ -60,6 +76,8 @@ final class StudioModel {
     var macMuted = false { didSet { applyAudioSettings() } }
     var syncOffsetMillis = 0.0 { didSet { audio.setSyncOffset(millis: syncOffsetMillis) } }
     private(set) var levels = AudioMixer.Levels()
+    /// Level of whichever microphone is chosen.
+    var micLevel: Float { micChoice.isMac ? levels.macMic : levels.iPadMic }
 
     // MARK: Output
     var destination = StreamDestination() { didSet { refreshKeyState() } }
@@ -123,6 +141,26 @@ final class StudioModel {
         }
     }
 
+    // MARK: Chosen camera status (for the monitor and health chip)
+
+    var cameraName: String? {
+        switch cameraChoice {
+        case let .mac(id): macDevices.cameras.first { $0.id == id }?.name ?? "Mac camera"
+        case .iPad, .none: iPadCameraName
+        case .off: "Camera off"
+        }
+    }
+
+    var cameraState: SourceState {
+        switch cameraChoice {
+        case .mac: macCameraFPS > 0 ? .live : macName == nil ? .unavailable("Waiting for the Mac…") : .waiting
+        case .iPad, .none: iPadCameraState
+        case .off: .unavailable("Camera off — tap to choose one")
+        }
+    }
+
+    var cameraFPS: Int { cameraChoice?.isMac == true ? macCameraFPS : iPadCameraFPS }
+
     /// What the camera monitor should say while there is no camera picture.
     var cameraPlaceholder: String? {
         switch cameraState {
@@ -150,10 +188,10 @@ final class StudioModel {
         cameraView = MetalLayerView(device: compositor?.device, drawableSize: CGSize(width: 960, height: 540))
         programView = MetalLayerView(device: compositor?.device)
         refreshKeyState()
-        if !isUITesting, let data = UserDefaults.standard.data(forKey: Self.zoomKey),
-           let saved = try? JSONDecoder().decode(ZoomSettings.self, from: data) {
-            zoom = saved
-        }
+        zoom = Self.zoomPreference.load() ?? zoom
+        cameraChoice = Self.cameraPreference.load()
+        micChoice = Self.micPreference.load() ?? micChoice
+        macSystemAudio = Self.systemAudioPreference.load() ?? true
         wireUp()
     }
 
@@ -162,13 +200,13 @@ final class StudioModel {
     func start() {
         startRenderLoop()
         guard !isUITesting else {
-            cameraState = .unavailable("Camera disabled in UI tests")
+            iPadCameraState = .unavailable("Camera disabled in UI tests")
             return
         }
         browser.start()
-        camera.start()
         try? audio.start()
-        applyAudioSettings()
+        applyCamera()
+        applyMicrophone()
     }
 
     // MARK: - Scenes
@@ -201,7 +239,9 @@ final class StudioModel {
                                      callbacks: .init(
                                          state: onMain { $0.macStateChanged($1) },
                                          message: onMain { $0.handle($1) },
-                                         audio: { [audio] buffer, _ in audio.schedule(mac: buffer) },
+                                         audio: { [audio] kind, buffer in
+                                             audio.schedule(buffer, on: kind == .micAudio ? .macMic : .macSystem)
+                                         },
                                          roundTrip: onMain { $0.roundTripMillis = $1 }))
         mac = source
         macState = .connecting
@@ -244,6 +284,10 @@ final class StudioModel {
             if banner == Self.reconnectingBanner { banner = nil }
             applyQuality()
             mac?.session.send(.listSources)
+            mac?.session.send(.listDevices)
+            mac?.session.send(.setSystemAudio(macSystemAudio))
+            applyCamera()
+            applyMicrophone()
             mac?.session.send(.start)
         case let .disconnected(reason):
             macName = nil
@@ -276,6 +320,7 @@ final class StudioModel {
         case let .click(click): animator.enqueue(click)
         case let .cursorImage(image): loadCursor(image)
         case let .sources(list): macSources = list
+        case let .devices(list): devicesArrived(list)
         case let .senderState(state): senderState = state
         case let .error(info): showBanner(info.message)
         default: break
@@ -289,11 +334,65 @@ final class StudioModel {
         cursorTexture = try? MTKTextureLoader(device: device).newTexture(data: image.png, options: [.SRGB: false])
     }
 
+    // MARK: - Camera & microphone choice
+
+    /// iPad cameras and microphones, for the pickers.
+    var iPadCameras: [(id: String, name: String)] {
+        isUITesting ? [] : CameraSource.availableDevices().map { ($0.uniqueID, $0.localizedName) }
+    }
+
+    var iPadMicrophones: [(id: String, name: String)] {
+        (AVAudioSession.sharedInstance().availableInputs ?? []).map { ($0.uid, $0.portName) }
+    }
+
+    func chooseCamera(_ choice: DeviceChoice) {
+        cameraChoice = choice
+        Self.cameraPreference.save(choice)
+        applyCamera()
+    }
+
+    func chooseMicrophone(_ choice: DeviceChoice) {
+        micChoice = choice
+        Self.micPreference.save(choice)
+        applyMicrophone()
+    }
+
+    private func devicesArrived(_ list: DeviceList) {
+        macDevices = list
+        let camera = SourceChoices.resolve(cameraChoice, available: list.cameras, fallback: SourceChoices.defaultCamera(from: list))
+        if camera != cameraChoice { chooseCamera(camera) }
+        let microphone = SourceChoices.resolve(micChoice, available: list.microphones, fallback: .iPad(id: nil))
+        if microphone != micChoice { chooseMicrophone(microphone) }
+    }
+
+    /// Only the chosen camera runs: the other side is told to stop, saving power and bandwidth.
+    private func applyCamera() {
+        guard !isUITesting else { return }
+        mac?.session.send(.setCamera(cameraChoice?.macSelection ?? .off))
+        switch cameraChoice {
+        case let .iPad(id): camera.select(deviceID: id)
+        case .none: camera.start()
+        case .mac, .off: camera.stop()
+        }
+        if cameraChoice?.isMac != true { mac?.clearCamera() }
+    }
+
+    private func applyMicrophone() {
+        mac?.session.send(.setMicrophone(micChoice.macSelection))
+        if case let .iPad(id?) = micChoice,
+           let port = AVAudioSession.sharedInstance().availableInputs?.first(where: { $0.uid == id }) {
+            try? AVAudioSession.sharedInstance().setPreferredInput(port)
+        }
+        applyAudioSettings()
+    }
+
     // MARK: - Audio
 
     private func applyAudioSettings() {
-        audio.setMic(gain: micGain, muted: micMuted)
-        audio.setMac(gain: macGain, muted: macMuted)
+        let mics = SourceChoices.microphoneVolumes(choice: micChoice, gain: micGain, muted: micMuted)
+        audio.setVolume(.iPadMic, gain: mics.iPad, muted: false)
+        audio.setVolume(.macMic, gain: mics.mac, muted: false)
+        audio.setVolume(.macSystem, gain: macGain, muted: macMuted || !macSystemAudio)
     }
 
     // MARK: - Go Live
@@ -362,10 +461,12 @@ final class StudioModel {
         let macFrame = mac?.latestFrame()
         let crop = animator.advance(displayedPTS: macFrame?.ptsMicros ?? HostClock.nowMicros(), dt: dt)
         let overlay = makeOverlay(crop: crop, macFrame: macFrame)
+        let cameraIsMac = cameraChoice?.isMac == true
+        let cameraIsOff = cameraChoice == .off
         let frames: (LayerSource) -> SourceFrame? = { [mac, camera] source in
             switch source {
             case .mac: mac?.latestFrame()
-            case .camera: camera.latestFrame()
+            case .camera: cameraIsOff ? nil : cameraIsMac ? mac?.latestCameraFrame() : camera.latestFrame()
             case .content: nil
             }
         }
@@ -457,8 +558,8 @@ final class StudioModel {
             }
         }
         camera.onChange = { [weak self] name, state in
-            self?.cameraName = name
-            self?.cameraState = state
+            self?.iPadCameraName = name
+            self?.iPadCameraState = state
         }
         publisher.onState = { [weak self] state in self?.publishState = state }
         audio.onProgramAudio = { [publisher] buffer, time in publisher.append(audio: buffer, when: time) }
@@ -473,8 +574,9 @@ final class StudioModel {
 
     private func refreshStats() {
         macFPS = mac?.takeFrameCount() ?? 0
-        cameraFPS = camera.takeFrameCount()
-        if cameraFPS > 0 { cameraState = .live }
+        iPadCameraFPS = camera.takeFrameCount()
+        macCameraFPS = mac?.takeCameraFrameCount() ?? 0
+        if iPadCameraFPS > 0 { iPadCameraState = .live }
         levels = audio.levels
         publishStats = publisher.stats
     }
