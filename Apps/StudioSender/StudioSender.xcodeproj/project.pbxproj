@@ -453,13 +453,17 @@
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
+				ENABLE_RESOURCE_ACCESS_CAMERA = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = StudioSender/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = StudioSender;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
 				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "StudioSender sends your Mac's camera (or a USB webcam such as a DJI Osmo Pocket) to StudioDesk on your iPad when you choose it there.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Samik Choudhury. Licensed under AGPL-3.0.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "StudioSender sends your screen to the StudioDesk app on your iPad over your local network.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "StudioSender sends your Mac's microphone to StudioDesk on your iPad when you choose it there.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -489,13 +493,17 @@
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
+				ENABLE_RESOURCE_ACCESS_CAMERA = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = StudioSender/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = StudioSender;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
 				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "StudioSender sends your Mac's camera (or a USB webcam such as a DJI Osmo Pocket) to StudioDesk on your iPad when you choose it there.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Samik Choudhury. Licensed under AGPL-3.0.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "StudioSender sends your screen to the StudioDesk app on your iPad over your local network.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "StudioSender sends your Mac's microphone to StudioDesk on your iPad when you choose it there.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
