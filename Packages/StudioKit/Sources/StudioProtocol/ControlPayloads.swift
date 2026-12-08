@@ -100,17 +100,36 @@ public struct SessionInfo: Codable, Sendable, Equatable {
 
 // MARK: - Sources
 
+/// Small JPEG preview of a capture source (v2). Oversized thumbnails are discarded on arrival.
+public enum SourceThumbnail {
+    public static let maxBytes = 24 * 1024
+
+    static func validated(_ data: Data?) -> Data? {
+        guard let data, !data.isEmpty, data.count <= maxBytes else { return nil }
+        return data
+    }
+}
+
 public struct DisplaySource: Codable, Sendable, Hashable, Identifiable {
     public var id: UInt32
     public var name: String
     public var width: Int
     public var height: Int
+    public var thumbnail: Data?
 
-    public init(id: UInt32, name: String, width: Int, height: Int) {
+    public init(id: UInt32, name: String, width: Int, height: Int, thumbnail: Data? = nil) {
         self.id = id
         self.name = name
         self.width = width
         self.height = height
+        self.thumbnail = SourceThumbnail.validated(thumbnail)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UInt32.self, forKey: .id), name: try c.decode(String.self, forKey: .name),
+                  width: try c.decode(Int.self, forKey: .width), height: try c.decode(Int.self, forKey: .height),
+                  thumbnail: try c.decodeIfPresent(Data.self, forKey: .thumbnail))
     }
 }
 
@@ -118,11 +137,20 @@ public struct WindowSource: Codable, Sendable, Hashable, Identifiable {
     public var id: UInt32
     public var appName: String
     public var title: String
+    public var thumbnail: Data?
 
-    public init(id: UInt32, appName: String, title: String) {
+    public init(id: UInt32, appName: String, title: String, thumbnail: Data? = nil) {
         self.id = id
         self.appName = appName
         self.title = title
+        self.thumbnail = SourceThumbnail.validated(thumbnail)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UInt32.self, forKey: .id), appName: try c.decode(String.self, forKey: .appName),
+                  title: try c.decode(String.self, forKey: .title),
+                  thumbnail: try c.decodeIfPresent(Data.self, forKey: .thumbnail))
     }
 }
 
@@ -152,6 +180,61 @@ public struct SourceList: Codable, Sendable, Equatable {
 public enum SourceSelection: Codable, Sendable, Hashable {
     case display(id: UInt32, excludedBundleIDs: [String])
     case window(id: UInt32)
+}
+
+// MARK: - Mac cameras and microphones (v2)
+
+public struct CaptureDeviceInfo: Codable, Sendable, Hashable, Identifiable {
+    public enum Kind: String, Codable, Sendable {
+        case builtIn
+        case external
+        case continuity
+    }
+
+    public var id: String
+    public var name: String
+    public var kind: Kind
+
+    public init(id: String, name: String, kind: Kind) {
+        self.id = String(id.prefix(256))
+        self.name = String(name.prefix(80))
+        self.kind = kind
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), name: try c.decode(String.self, forKey: .name),
+                  kind: try c.decode(Kind.self, forKey: .kind))
+    }
+}
+
+public struct DeviceList: Codable, Sendable, Equatable {
+    public static let maxDevices = 32
+
+    public var cameras: [CaptureDeviceInfo]
+    public var microphones: [CaptureDeviceInfo]
+
+    public init(cameras: [CaptureDeviceInfo] = [], microphones: [CaptureDeviceInfo] = []) {
+        self.cameras = Array(cameras.prefix(Self.maxDevices))
+        self.microphones = Array(microphones.prefix(Self.maxDevices))
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(cameras: try c.decode([CaptureDeviceInfo].self, forKey: .cameras),
+                  microphones: try c.decode([CaptureDeviceInfo].self, forKey: .microphones))
+    }
+}
+
+/// Which Mac camera or microphone to stream; `deviceID == nil` turns it off.
+public struct DeviceSelection: Codable, Sendable, Hashable {
+    public var deviceID: String?
+
+    public static let off = DeviceSelection(deviceID: nil)
+
+    public init(deviceID: String?) {
+        self.deviceID = deviceID.map { String($0.prefix(256)) }
+    }
 }
 
 // MARK: - Quality
