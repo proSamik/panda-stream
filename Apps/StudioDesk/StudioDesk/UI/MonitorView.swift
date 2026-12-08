@@ -18,6 +18,10 @@ struct MonitorView: View {
     var placeholderSymbol = "macbook"
     /// Accessibility identifier prefix, e.g. "program" → "programMonitor".
     var identifier: String?
+    /// Shows a "Change" button (and makes the picture tappable) to pick what feeds this monitor.
+    var changeAction: (() -> Void)?
+    /// Stream Preview: movable layers such as the camera bubble can be dragged.
+    var allowsLayerDragging = false
 
     private var id: String { identifier ?? title.lowercased() }
 
@@ -36,7 +40,23 @@ struct MonitorView: View {
             }
             MetalViewHost(view: view)
                 .aspectRatio(16 / 9, contentMode: .fit)
+                .overlay { if allowsLayerDragging { LayerDragSurface() } }
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+                .onTapGesture { changeAction?() }
+                .overlay(alignment: .topTrailing) {
+                    if let changeAction {
+                        Button(action: changeAction) {
+                            Label("Change", systemImage: "arrow.triangle.2.circlepath")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(.ultraThinMaterial, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(8)
+                        .accessibilityIdentifier("\(id)Change")
+                    }
+                }
                 .overlay {
                     if let placeholder {
                         Label(placeholder, systemImage: placeholderSymbol)
