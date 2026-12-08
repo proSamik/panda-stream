@@ -33,10 +33,13 @@ final class StudioDeskUITests: XCTestCase {
     }
 
     @MainActor
-    func testStudioShowsMonitorsAndFiveScenes() throws {
+    func testStudioShowsSourcesProgramAndFiveScenes() throws {
         launchApp()
-        XCTAssertTrue(app.otherElements["previewMonitor"].waitForExistence(timeout: 10))
+        // Left column: raw inputs. Right column: the one merged program.
+        XCTAssertTrue(app.otherElements["macMonitor"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.otherElements["cameraMonitor"].exists)
         XCTAssertTrue(app.otherElements["programMonitor"].exists)
+        XCTAssertFalse(app.otherElements["previewMonitor"].exists)
         for id in ["screen", "screen+camera", "camera", "side", "brb"] {
             XCTAssertTrue(app.descendants(matching: .any)["scene.\(id)"].exists, "missing scene \(id)")
         }
@@ -49,7 +52,22 @@ final class StudioDeskUITests: XCTestCase {
         XCTAssertTrue(programName.waitForExistence(timeout: 10))
         app.descendants(matching: .any)["scene.camera"].tap()
         XCTAssertTrue(waitForLabel(programName, toBe: "Camera"))
-        XCTAssertTrue(waitForLabel(app.staticTexts["previewSceneName"], toBe: "Screen + Cam")) // old program moves to preview
+        app.descendants(matching: .any)["scene.screen"].tap()
+        XCTAssertTrue(waitForLabel(programName, toBe: "Screen"))
+    }
+
+    @MainActor
+    func testFollowToggleAndMagnifierSettings() throws {
+        launchApp()
+        let follow = app.descendants(matching: .any)["followToggle"]
+        XCTAssertTrue(follow.waitForExistence(timeout: 10))
+        follow.tap()
+        app.buttons["openMacPanel"].tap()
+        XCTAssertTrue(app.switches["followEnabled"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.switches["followEnabled"].value as? String, "1")      // toggled from the top bar
+        app.buttons["Magnifier"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Magnification"].waitForExistence(timeout: 5))
+        app.buttons["doneMac"].tap()
     }
 
     @MainActor
@@ -77,8 +95,9 @@ final class StudioDeskUITests: XCTestCase {
         XCTAssertTrue(goLive.isEnabled)
         goLive.tap()
         // Going live always asks first; the test never confirms, so nothing is streamed.
-        let warning = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'visible to viewers'")).firstMatch
-        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        // Full-screen iPads show the dialog as a popover with just its title; narrow windows add the message.
+        let confirmation = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Go live on'")).firstMatch
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
     }
 
     @MainActor
