@@ -41,6 +41,8 @@ struct SettingsView: View {
                     } else {
                         SecureField("Stream key", text: $keyDraft)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .submitLabel(.done)
+                            .onSubmit(saveKey)
                             .accessibilityIdentifier("streamKeyField")
                         Button("Save Key") { saveKey() }
                             .disabled(keyDraft.isEmpty)
