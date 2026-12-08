@@ -91,7 +91,13 @@ final class StudioModel {
     var micLevel: Float { micChoice.isMac ? levels.macMic : levels.iPadMic }
 
     // MARK: Output
-    var destination = StreamDestination() { didSet { refreshKeyState() } }
+    var destination = StreamDestination() {
+        didSet {
+            refreshKeyState()
+            Self.destinationPreference.save(destination)
+        }
+    }
+    private static let destinationPreference = StoredPreference<StreamDestination>(key: "streamDestination.v1")
     private(set) var hasStreamKey = false
     private(set) var publishState: Publisher.State = .idle
     private(set) var liveSince: Date?
@@ -206,6 +212,8 @@ final class StudioModel {
         macView = MetalLayerView(device: compositor?.device, drawableSize: CGSize(width: 960, height: 540))
         cameraView = MetalLayerView(device: compositor?.device, drawableSize: CGSize(width: 960, height: 540))
         programView = MetalLayerView(device: compositor?.device)
+        destination = Self.destinationPreference.load() ?? destination
+        if !isUITesting { seedLocalStreamKey() }
         refreshKeyState()
         zoom = Self.zoomPreference.load() ?? zoom
         if let saved = Self.cropPreference.load() { screenCrop = ScreenCrop(rect: ScreenCrop.clamped(saved.rect)) }
@@ -500,6 +508,16 @@ final class StudioModel {
         guard StreamDestination.isPlausibleKey(trimmed) else { throw StreamKeyError.invalid }
         try keys.save(trimmed, for: destination)
         refreshKeyState()
+    }
+
+    /// Local builds only: copy the YouTube key from the git-ignored Config/Secrets.local.xcconfig
+    /// into the Keychain once (empty in public builds), and start on YouTube if nothing else is set up.
+    private func seedLocalStreamKey() {
+        guard let key = Bundle.main.infoDictionary?["StudioDeskYouTubeStreamKey"] as? String,
+              StreamDestination.isPlausibleKey(key), !key.hasPrefix("$(") else { return }
+        let youtube = StreamDestination(platform: .youtube)
+        guard keys.key(for: youtube) == nil, (try? keys.save(key, for: youtube)) != nil else { return }
+        if keys.key(for: destination) == nil { destination = youtube }
     }
 
     func removeStreamKey() {
