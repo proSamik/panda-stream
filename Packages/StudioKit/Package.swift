@@ -15,11 +15,14 @@ let package = Package(
     products: [
         .library(name: "StudioClock", targets: ["StudioClock"]),
         .library(name: "StudioProtocol", targets: ["StudioProtocol"]),
+        .library(name: "StudioSecurity", targets: ["StudioSecurity"]),
     ],
     targets: [
         .target(name: "StudioClock"),
         .target(name: "StudioProtocol"),
+        .target(name: "StudioSecurity", dependencies: ["StudioProtocol"]),
         .testTarget(name: "StudioClockTests", dependencies: ["StudioClock"]),
         .testTarget(name: "StudioProtocolTests", dependencies: ["StudioProtocol"]),
+        .testTarget(name: "StudioSecurityTests", dependencies: ["StudioSecurity", "StudioProtocol"]),
     ]
 )
