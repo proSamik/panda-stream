@@ -123,3 +123,52 @@ struct CameraFrameRateTests {
         #expect(CameraCapture.supportedFrameDuration(fps: 30, ranges: []) == nil)
     }
 }
+
+/// Capture changes must not overlap: a quick iPad reconnect let a slow "stop" finish after the new
+/// session's "start", leaving the camera on and the screen off.
+@MainActor
+struct SerialTaskQueueTests {
+    @MainActor final class State {
+        var capturing = true
+        var startedAfterStop = false
+        var log: [String] = []
+    }
+
+    @Test func laterJobSeesTheEarlierJobFinished() async {
+        let queue = SerialTaskQueue(), state = State()
+        let stop = Task { @MainActor in
+            await queue.run {
+                try? await Task.sleep(for: .milliseconds(50))   // ScreenCaptureKit taking its time to stop
+                state.capturing = false
+            }
+        }
+        await Task.yield()
+        let start = Task { @MainActor in
+            await queue.run {
+                state.startedAfterStop = !state.capturing        // decides from the state when it runs
+                state.capturing = true
+            }
+        }
+        await stop.value
+        await start.value
+        #expect(state.startedAfterStop)
+        #expect(state.capturing)
+    }
+
+    @Test func jobsRunInOrderWithoutOverlap() async {
+        let queue = SerialTaskQueue(), state = State()
+        var tasks: [Task<Void, Never>] = []
+        for index in 0 ..< 5 {
+            tasks.append(Task { @MainActor in
+                await queue.run {
+                    state.log.append("start \(index)")
+                    try? await Task.sleep(for: .milliseconds(5))
+                    state.log.append("end \(index)")
+                }
+            })
+            await Task.yield()
+        }
+        for task in tasks { await task.value }
+        #expect(state.log == (0 ..< 5).flatMap { ["start \($0)", "end \($0)"] })
+    }
+}
