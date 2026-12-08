@@ -91,13 +91,22 @@ nonisolated final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleB
         logger.info("camera: \(self.cameraID != nil, privacy: .public) mic: \(self.microphoneID != nil, privacy: .public)")
     }
 
+    /// Caps the camera at `fps` only when its active format supports that rate. AVFoundation throws an
+    /// Objective-C exception (which Swift cannot catch) for any other duration — virtual cameras such as
+    /// OBS's often offer only fixed rates — so otherwise the camera keeps its own default.
     private static func limitFrameRate(_ device: AVCaptureDevice) {
-        guard (try? device.lockForConfiguration()) != nil else { return }
+        let ranges = device.activeFormat.videoSupportedFrameRateRanges.map { (min: $0.minFrameRate, max: $0.maxFrameRate) }
+        guard let frame = supportedFrameDuration(fps: fps, ranges: ranges),
+              (try? device.lockForConfiguration()) != nil else { return }
         defer { device.unlockForConfiguration() }
-        let frame = CMTime(value: 1, timescale: CMTimeScale(fps))
-        if device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= Double(fps) }) {
-            device.activeVideoMinFrameDuration = frame
-        }
+        device.activeVideoMinFrameDuration = frame
+    }
+
+    /// 1/`fps` if some range contains `fps`, else `nil`.
+    nonisolated static func supportedFrameDuration(fps: Int, ranges: [(min: Double, max: Double)]) -> CMTime? {
+        let rate = Double(fps)
+        guard ranges.contains(where: { $0.min <= rate && rate <= $0.max }) else { return nil }
+        return CMTime(value: 1, timescale: CMTimeScale(fps))
     }
 
     func captureOutput(_ captureOutput: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
