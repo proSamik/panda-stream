@@ -18,8 +18,8 @@ struct MacPanel: View {
             connectionSection
             if model.macName != nil {
                 Section("Capture") {
-                    Picker("Source", selection: Binding<SourceSelection?>(get: { nil }, set: { if let s = $0 { model.select(s) } })) {
-                        Text("Choose…").tag(SourceSelection?.none)
+                    Picker("Source", selection: Binding(get: { model.selectedSource }, set: { model.select($0) })) {
+                        Text("Main display").tag(SourceSelection?.none)
                         ForEach(model.macSources.displays) { d in
                             Text("🖥 \(d.name)").tag(SourceSelection?.some(.display(id: d.id, excludedBundleIDs: [])))
                         }
@@ -36,13 +36,33 @@ struct MacPanel: View {
                     .onChange(of: model.quality) { model.applyQuality() }
                 }
             }
-            Section("Auto-zoom") {
-                Toggle("Zoom on click", isOn: $model.zoom.isEnabled).accessibilityIdentifier("zoomEnabled")
-                LabeledContent("Zoom level") {
-                    Slider(value: $model.zoom.level, in: ZoomSettings.levelRange, step: 0.1)
-                    Text(String(format: "%.1f×", model.zoom.level)).monospacedDigit()
+            Section {
+                Toggle("Follow the cursor", isOn: $model.zoom.isFollowing).accessibilityIdentifier("followEnabled")
+                Picker("Follow with", selection: $model.zoom.followMode) {
+                    Text("Zoom").tag(ZoomSettings.FollowMode.zoom)
+                    Text("Magnifier").tag(ZoomSettings.FollowMode.magnifier)
                 }
-                Toggle("Follow cursor", isOn: $model.zoom.followsCursor)
+                .pickerStyle(.segmented)
+                if model.zoom.followMode == .zoom {
+                    LevelSlider(title: "Follow zoom", value: $model.zoom.followLevel, range: ZoomSettings.followLevelRange)
+                } else {
+                    Picker("Lens shape", selection: $model.zoom.magnifier.shape) {
+                        ForEach(MagnifierSettings.Shape.allCases) { Text($0.rawValue.capitalized).tag($0) }
+                    }
+                    LevelSlider(title: "Magnification", value: $model.zoom.magnifier.magnification,
+                                range: MagnifierSettings.magnificationRange)
+                    LevelSlider(title: "Lens size", value: $model.zoom.magnifier.size, range: MagnifierSettings.sizeRange,
+                                format: "%.0f%%", scale: 100)
+                }
+            } header: {
+                Text("Follow (⌘F)")
+            } footer: {
+                Text("Zoom keeps the view zoomed and glides after the cursor. Magnifier keeps the full screen and shows a lens around the cursor.")
+            }
+            Section("Click zoom (when Follow is off)") {
+                Toggle("Zoom on click", isOn: $model.zoom.isEnabled).accessibilityIdentifier("zoomEnabled")
+                LevelSlider(title: "Zoom level", value: $model.zoom.level, range: ZoomSettings.levelRange)
+                Toggle("Pan with the cursor while zoomed", isOn: $model.zoom.followsCursor)
             }
         }
     }
@@ -99,5 +119,21 @@ private struct PairingCard: View {
             }
         }
         .padding(.vertical, 6)
+    }
+}
+
+/// Labelled slider with its value shown — shared by every zoom and lens setting.
+private struct LevelSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var format = "%.1f×"
+    var scale = 1.0
+
+    var body: some View {
+        LabeledContent(title) {
+            Slider(value: $value, in: range)
+            Text(String(format: format, value * scale)).monospacedDigit().frame(width: 52, alignment: .trailing)
+        }
     }
 }
