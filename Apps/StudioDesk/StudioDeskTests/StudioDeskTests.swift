@@ -85,6 +85,34 @@ struct ZoomAnimatorTests {
         #expect(outside.x > settled.x + 0.02)
     }
 
+    @Test func zoomsUpToFiveTimesAndNoFurther() {
+        var five = ZoomAnimator(settings: ZoomSettings(level: 5))
+        five.enqueue(click(0.5, 0.5, at: 0))
+        #expect(abs(run(&five, from: 0, seconds: 1.5).width - 0.2) < 0.01)
+
+        var tooFar = ZoomAnimator(settings: ZoomSettings(level: 9))
+        tooFar.enqueue(click(0.5, 0.5, at: 0))
+        #expect(abs(run(&tooFar, from: 0, seconds: 1.5).width - 0.2) < 0.01) // clamped to 5×
+    }
+
+    @Test func followZoomStaysZoomedOnTheCursor() {
+        var animator = ZoomAnimator(settings: ZoomSettings(isFollowing: true, followMode: .zoom, followLevel: 2))
+        animator.enqueue(CursorUpdate(position: NormalizedPoint(x: 0.3, y: 0.6), ptsMicros: 0, visible: true))
+        let crop = run(&animator, from: 0, seconds: 1)
+        #expect(abs(crop.width - 0.5) < 0.01)
+        #expect(abs(crop.center.x - 0.3) < 0.01 && abs(crop.center.y - 0.6) < 0.01)
+        // Never zooms out while following, however long the cursor rests.
+        #expect(abs(run(&animator, from: 1_000_000, seconds: 5).width - 0.5) < 0.01)
+    }
+
+    @Test func magnifierKeepsFullViewAndExposesLens() {
+        var animator = ZoomAnimator(settings: ZoomSettings(isFollowing: true, followMode: .magnifier))
+        animator.enqueue(CursorUpdate(position: NormalizedPoint(x: 0.4, y: 0.4), ptsMicros: 0, visible: true))
+        animator.enqueue(click(0.4, 0.4, at: 10))
+        #expect(run(&animator, from: 0, seconds: 1) == .unit)     // clicks don't zoom while following
+        #expect(animator.magnifierCenter == NormalizedPoint(x: 0.4, y: 0.4))
+    }
+
     @Test func disabledNeverZooms() {
         var animator = ZoomAnimator(settings: ZoomSettings(isEnabled: false))
         animator.enqueue(click(0.2, 0.2, at: 0))
@@ -128,6 +156,34 @@ struct SceneTests {
         #expect(store.load().first?.name == "My Screen")
         try Data("not json".utf8).write(to: url)
         #expect(store.load() == StudioScene.builtIn)              // corrupt file → defaults
+    }
+
+    @Test func aspectFillCropsPortraitCameraIntoLandscapeBox() {
+        // A rotated 1080×1920 camera filling a 16:9 picture-in-picture: keep full width, crop height.
+        let crop = Compositor.aspectFillCrop(.unit, sourcePixels: CGSize(width: 1_080, height: 1_920),
+                                             destination: NormalizedRect(x: 0.76, y: 0.745, width: 0.22, height: 0.22),
+                                             targetSize: CGSize(width: 1_920, height: 1_080))
+        #expect(abs(crop.width - 1) < 1e-9)
+        #expect(abs(crop.height - (1_080.0 / 1_920.0) * (9.0 / 16.0)) < 1e-9)
+        #expect(abs(crop.center.y - 0.5) < 1e-9)
+    }
+
+    @Test func lensMagnifiesAroundTheCursorAndStaysInFrame() throws {
+        let settings = MagnifierSettings(shape: .circle, size: 0.32, magnification: 2)
+        let size = CGSize(width: 1_920, height: 1_080)
+        let lens = try #require(Compositor.lensGeometry(center: NormalizedPoint(x: 0.5, y: 0.5), settings: settings,
+                                                        layer: .unit, crop: .unit, targetSize: size))
+        #expect(abs(lens.destination.height - 0.32) < 1e-9)
+        #expect(abs(lens.destination.width * 1_920 - lens.destination.height * 1_080) < 1e-6)   // a true circle
+        #expect(abs(lens.crop.width - lens.destination.width / 2) < 1e-9)                      // 2× magnification
+        #expect(lens.cornerRadius == 0.5)
+
+        let corner = try #require(Compositor.lensGeometry(center: NormalizedPoint(x: 1, y: 1), settings: settings,
+                                                          layer: .unit, crop: .unit, targetSize: size))
+        #expect(corner.destination.x + corner.destination.width <= 1 + 1e-9)
+        #expect(corner.crop.y + corner.crop.height <= 1 + 1e-9)
+        #expect(Compositor.lensGeometry(center: NormalizedPoint(x: 0.1, y: 0.1), settings: settings, layer: .unit,
+                                        crop: NormalizedRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5), targetSize: size) == nil)
     }
 
     @Test func aspectFitLetterboxes() {
