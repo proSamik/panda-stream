@@ -21,3 +21,10 @@ CODE_SIGN_IDENTITY[sdk=macosx*] = -
 
 // Optional, personal overrides (team ID, signing identity, bundle prefix).
 #include? "Signing.local.xcconfig"
+
+// Optional, personal live-chat defaults (YouTube API key, handle, Twitch channel) for YOUR
+// local builds only. Empty in public builds — users enter their own in Settings.
+STUDIODESK_YOUTUBE_API_KEY =
+STUDIODESK_YOUTUBE_HANDLE =
+STUDIODESK_TWITCH_CHANNEL =
+#include? "Secrets.local.xcconfig"
