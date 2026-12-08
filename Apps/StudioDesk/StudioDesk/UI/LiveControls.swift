@@ -66,7 +66,7 @@ struct LiveControls: View {
         case .connecting:
             Text("Connecting…").font(.caption)
         case .live:
-            Text("\(stats.bitsPerSecond / 1_000) kbps · \(stats.droppedFrames) dropped").font(.caption.monospacedDigit())
+            Text("\(stats.bitsPerSecond / 1_000) kbps   \(stats.droppedFrames) dropped").font(.caption.monospacedDigit())
         case let .reconnecting(attempt, delay):
             Text("Reconnecting (#\(attempt), \(Int(delay)) s)…").font(.caption).foregroundStyle(.orange)
         case let .failed(message):
