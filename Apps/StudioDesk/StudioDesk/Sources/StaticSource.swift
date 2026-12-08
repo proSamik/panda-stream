@@ -10,6 +10,7 @@ import CoreGraphics
 import CoreText
 import CoreVideo
 import Foundation
+import ImageIO
 
 nonisolated final class StaticSource: VideoSource, @unchecked Sendable {
     private let frame: LatestFrame = LatestFrame()
@@ -39,10 +40,26 @@ nonisolated final class StaticSource: VideoSource, @unchecked Sendable {
         let rect = CGRect(origin: .zero, size: size)
         context.setFillColor(content.background.cgColor)
         context.fill(rect)
-        if let text = content.text, !text.isEmpty {
+        if let file = content.imageFile, let image = loadImage(file) {
+            context.draw(image, in: aspectFill(CGSize(width: image.width, height: image.height), in: rect))
+        } else if let text = content.text, !text.isEmpty {
             draw(text, in: context, size: size, color: content.foreground)
         }
         return buffer
+    }
+
+    /// User images live next to the saved scenes; only plain file names are accepted.
+    private static func loadImage(_ file: String) -> CGImage? {
+        guard !file.contains("/"), !file.contains("..") else { return nil }
+        let url = SceneStore.standard.imagesDirectory.appending(path: file)
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
+    private static func aspectFill(_ image: CGSize, in rect: CGRect) -> CGRect {
+        let scale = max(rect.width / image.width, rect.height / image.height)
+        let size = CGSize(width: image.width * scale, height: image.height * scale)
+        return CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height)
     }
 
     private static func draw(_ text: String, in context: CGContext, size: CGSize, color: RGBAColor) {
