@@ -4,8 +4,8 @@
 //
 //  Created by Samik Choudhury on 08/12/26.
 //
-//  Studio layout: Preview | Program on top, scenes, health and audio below,
-//  Go Live in the toolbar, Mac controls and settings in side sheets.
+//  Studio layout: inputs on the left (Mac screen, camera, audio levels), the merged
+//  program and scene buttons on the right, Go Live in the top bar.
 //
 
 import SwiftUI
@@ -20,20 +20,19 @@ struct ContentView: View {
     private var isCompact: Bool { sizeClass == .compact }
 
     var body: some View {
-        VStack(spacing: 12) {
+        // Left: every input exactly as it arrives. Right: the one merged program that streams.
+        VStack(spacing: 16) {
             topBar
-            ScrollView {
-                VStack(spacing: 16) {
-                    if let banner = model.banner {
-                        BannerView(text: banner) { model.dismissBanner() }
-                    }
-                    HStack(alignment: .top, spacing: 16) {
-                        MonitorView(title: "Preview", sceneName: model.previewScene.name, view: model.previewView)
-                        MonitorView(title: "Program", sceneName: model.programScene.name, view: model.programView,
-                                    isProgram: true, isLive: model.isLive)
-                    }
-                    SceneBar()
-                    HealthBar()
+            if let banner = model.banner {
+                BannerView(text: banner) { model.dismissBanner() }
+            }
+            // Sources take 2/5 of the width, the program 3/5 — measured from the space we have.
+            GeometryReader { geometry in
+                let spacing: CGFloat = 16
+                let sourcesWidth = (geometry.size.width - spacing) * 0.4
+                HStack(alignment: .top, spacing: spacing) {
+                    sourcesColumn.frame(width: sourcesWidth)
+                    programColumn.frame(maxWidth: .infinity)
                 }
             }
         }
@@ -46,6 +45,34 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showingSettings) { SettingsView() }
+        // A new Mac wants pairing: bring the code up without a hunt.
+        .onChange(of: model.isPairing) { _, pairing in
+            if pairing { showingMac = true }
+        }
+    }
+
+    private var sourcesColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MonitorView(title: "Mac Screen", sceneName: "", view: model.macView, placeholder: model.macPlaceholder,
+                        identifier: "mac")
+            MacHealthChip()
+            MonitorView(title: "Camera", sceneName: "", view: model.cameraView, placeholder: model.cameraPlaceholder,
+                        placeholderSymbol: "video", identifier: "camera")
+            CameraHealthChip()
+            AudioStrips()
+        }
+    }
+
+    private var programColumn: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            MonitorView(title: "Program", sceneName: model.programScene.name, view: model.programView,
+                        isProgram: true, isLive: model.isLive,
+                        placeholder: model.showsMac(model.programScene) ? model.macPlaceholder : nil,
+                        identifier: "program")
+                .layoutPriority(1)
+            SceneBar()
+                .frame(maxHeight: .infinity, alignment: .top)
+        }
     }
 
     /// Always-visible controls: the main action (Go Live) is never hidden in an overflow menu.
@@ -59,12 +86,30 @@ struct ContentView: View {
                     .accessibilityIdentifier("openMacPanel")
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
                     .accessibilityIdentifier("openSettings")
+                FollowToggle()
             }
             .labelStyle(isCompact ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
             Spacer(minLength: 8)
             LiveControls(isCompact: isCompact)
         }
         .buttonStyle(.bordered)
+    }
+}
+
+/// Follow the Mac cursor (zoom or magnifier). ⌘F on a hardware keyboard, like Subclip Live.
+private struct FollowToggle: View {
+    @Environment(StudioModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Toggle(isOn: $model.zoom.isFollowing) {
+            Label(model.zoom.followMode == .magnifier ? "Magnifier" : "Follow",
+                  systemImage: model.zoom.followMode == .magnifier ? "magnifyingglass.circle" : "scope")
+        }
+        .toggleStyle(.button)
+        .tint(model.zoom.isFollowing ? .accentColor : nil)
+        .keyboardShortcut("f", modifiers: .command)
+        .accessibilityIdentifier("followToggle")
     }
 }
 
