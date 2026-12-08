@@ -71,6 +71,32 @@ final class StudioDeskUITests: XCTestCase {
     }
 
     @MainActor
+    func testTappingSourcesOpensFloatingPickers() throws {
+        launchApp()
+        let mac = app.otherElements["macMonitor"]
+        XCTAssertTrue(mac.waitForExistence(timeout: 10))
+        mac.tap()
+        XCTAssertTrue(app.staticTexts["No Mac connected"].waitForExistence(timeout: 5))
+        dismissPopover(showing: app.staticTexts["No Mac connected"])
+
+        app.otherElements["cameraMonitor"].tap()
+        XCTAssertTrue(app.buttons["Automatic"].waitForExistence(timeout: 5))   // iPad section
+        XCTAssertTrue(app.buttons["Off"].exists)
+        dismissPopover(showing: app.buttons["Automatic"])
+
+        app.descendants(matching: .any)["audioPicker.iPad mic"].tap()
+        XCTAssertTrue(app.switches["macSystemAudioToggle"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.switches["macSystemAudioToggle"].value as? String, "1")      // on by default
+    }
+
+    /// Closes a floating picker with Done and waits until it is gone (a new popover can't open mid-animation).
+    @MainActor
+    private func dismissPopover(showing element: XCUIElement) {
+        app.buttons["donePicker"].tap()
+        XCTAssertTrue(element.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     func testGoLiveNeedsStreamKey() throws {
         launchApp()
         let goLive = app.buttons["goLive"]
