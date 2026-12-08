@@ -88,6 +88,10 @@ final class StudioModel {
     private(set) var thermalState = ProcessInfo.processInfo.thermalState
     private(set) var banner: String?
 
+    // MARK: Live chat (streamer only, never in the program)
+    let chat: LiveChat
+    var showsChat = false
+
     // MARK: Plumbing
     /// Raw inputs (left column) and the merged program (right column).
     let macView: MetalLayerView
@@ -179,6 +183,8 @@ final class StudioModel {
             : KeychainStore(service: (Bundle.main.bundleIdentifier ?? "StudioDesk") + ".security")
         keys = isUITesting ? StreamKeyStore(store: InMemorySecureStore()) : .standard()
         trust = TrustStore(store: store)
+        chat = LiveChat(keychain: isUITesting ? InMemorySecureStore()
+                                              : KeychainStore(service: (Bundle.main.bundleIdentifier ?? "StudioDesk") + ".chat"))
         identity = try? DeviceIdentity.loadOrCreate(in: store)
         scenes = isUITesting ? StudioScene.builtIn : SceneStore.standard.load()
         programSceneID = StudioScene.screenWithCamera.id
@@ -419,6 +425,7 @@ final class StudioModel {
         liveSince = .now
         UIApplication.shared.isIdleTimerDisabled = true
         publisher.start(url: destination.url, key: key)
+        if !chat.isRunning { chat.start() }   // comments appear as soon as the stream is up
     }
 
     func endStream() {
@@ -535,15 +542,8 @@ final class StudioModel {
 
     // MARK: - Wiring
 
-    /// Turns a main-actor handler into a callback that media queues can call.
-    /// The model is held weakly, so sessions never keep it alive.
     private func onMain<Value: Sendable>(_ handler: @escaping @MainActor (StudioModel, Value) -> Void) -> @Sendable (Value) -> Void {
-        let reference = WeakReference(self)
-        return { value in
-            Task { @MainActor in
-                if let model = reference.object { handler(model, value) }
-            }
-        }
+        mainActorCallback(self, handler)
     }
 
     private func wireUp() {
@@ -585,11 +585,6 @@ final class StudioModel {
 enum StreamKeyError: LocalizedError {
     case invalid
     var errorDescription: String? { "That doesn’t look like a stream key (no spaces, up to 512 characters)." }
-}
-
-nonisolated final class WeakReference<Object: AnyObject>: @unchecked Sendable {
-    weak var object: Object?
-    init(_ object: Object) { self.object = object }
 }
 
 /// CADisplayLink needs an Objective-C target; this avoids a retain cycle with the model.
