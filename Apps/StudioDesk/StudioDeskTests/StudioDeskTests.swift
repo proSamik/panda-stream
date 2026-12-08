@@ -6,6 +6,7 @@
 //
 
 import CoreGraphics
+import UIKit
 import Foundation
 import StudioProtocol
 import StudioSecurity
@@ -96,7 +97,7 @@ struct ZoomAnimatorTests {
     }
 
     @Test func followZoomStaysZoomedOnTheCursor() {
-        var animator = ZoomAnimator(settings: ZoomSettings(isFollowing: true, followMode: .zoom, followLevel: 2))
+        var animator = ZoomAnimator(settings: ZoomSettings(effect: .zoom, isFollowing: true, followLevel: 2))
         animator.enqueue(CursorUpdate(position: NormalizedPoint(x: 0.3, y: 0.6), ptsMicros: 0, visible: true))
         let crop = run(&animator, from: 0, seconds: 1)
         #expect(abs(crop.width - 0.5) < 0.01)
@@ -106,11 +107,24 @@ struct ZoomAnimatorTests {
     }
 
     @Test func magnifierKeepsFullViewAndExposesLens() {
-        var animator = ZoomAnimator(settings: ZoomSettings(isFollowing: true, followMode: .magnifier))
+        var animator = ZoomAnimator(settings: ZoomSettings(effect: .magnifier, isFollowing: true))
         animator.enqueue(CursorUpdate(position: NormalizedPoint(x: 0.4, y: 0.4), ptsMicros: 0, visible: true))
         animator.enqueue(click(0.4, 0.4, at: 10))
         #expect(run(&animator, from: 0, seconds: 1) == .unit)     // clicks don't zoom while following
         #expect(animator.magnifierCenter == NormalizedPoint(x: 0.4, y: 0.4))
+    }
+
+    @Test func clickWithMagnifierShowsLensInsteadOfZooming() {
+        var animator = ZoomAnimator(settings: ZoomSettings(effect: .magnifier))
+        #expect(animator.magnifierCenter == nil)                                   // nothing before a click
+        animator.enqueue(click(0.3, 0.7, at: 0))
+        #expect(run(&animator, from: 0, seconds: 1) == .unit)                      // no zoom
+        #expect(animator.magnifierCenter == NormalizedPoint(x: 0.3, y: 0.7))       // lens at the click
+        animator.enqueue(CursorUpdate(position: NormalizedPoint(x: 0.5, y: 0.5), ptsMicros: 1_100_000, visible: true))
+        _ = run(&animator, from: 1_000_000, seconds: 0.5)
+        #expect(animator.magnifierCenter == NormalizedPoint(x: 0.5, y: 0.5))       // follows the cursor
+        _ = run(&animator, from: 1_500_000, seconds: 3)
+        #expect(animator.magnifierCenter == nil)                                   // hidden after 2.5 s idle
     }
 
     @Test func disabledNeverZooms() {
@@ -356,5 +370,58 @@ struct LiveChatTests {
 private extension TwitchIRC.Line {
     var messageColor: String? {
         if case let .message(message) = self { message.color } else { nil }
+    }
+}
+
+struct StudioUXTests {
+    @Test func screenCropMapsBothWays() throws {
+        let crop = ScreenCrop(rect: NormalizedRect(x: 0.5, y: 0, width: 0.5, height: 0.5))
+        #expect(crop.toCropped(NormalizedPoint(x: 0.75, y: 0.25)) == NormalizedPoint(x: 0.5, y: 0.5))
+        #expect(crop.toCropped(NormalizedPoint(x: 0.25, y: 0.25)) == nil)                  // outside the crop
+        #expect(crop.toFull(NormalizedPoint(x: 0.5, y: 0.5)) == NormalizedPoint(x: 0.75, y: 0.25))
+        let zoom = crop.toFull(NormalizedRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
+        #expect(zoom == NormalizedRect(x: 0.625, y: 0.125, width: 0.25, height: 0.25))
+        #expect(ScreenCrop.clamped(NormalizedRect(x: 0.99, y: 0.99, width: 0.01, height: 0.01)).width == ScreenCrop.minimumSize)
+    }
+
+    @Test func cameraBubbleDragsAndStaysInFrame() throws {
+        var scene = StudioScene.screenWithCamera
+        let bubble = try #require(scene.movableLayer(at: CGPoint(x: 0.85, y: 0.85)))
+        #expect(scene.movableLayer(at: CGPoint(x: 0.2, y: 0.2)) == nil)                     // the full-frame screen is not movable
+        scene.move(bubble, to: CGPoint(x: 0.05, y: 0.1))
+        #expect(scene.layers.last?.destination == NormalizedRect(x: 0.05, y: 0.1, width: 0.22, height: 0.22))
+        scene.move(bubble, to: CGPoint(x: 5, y: -3))
+        let d = try #require(scene.layers.last?.destination)
+        #expect(abs(d.x + d.width - 1) < 1e-9 && d.y == 0)
+    }
+
+    @Test func outdatedSavedScenesFallBackToBuiltIn() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).appending(path: "scenes.json")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(StudioScene.builtIn).write(to: url)      // v1 format: a bare array
+        #expect(SceneStore(url: url).load() == StudioScene.builtIn)
+    }
+
+    @Test func sideBySideUsesTightMargins() {
+        let layers = StudioScene.sideBySide.layers
+        #expect(layers[1].destination.x <= 0.01 + 1e-9)
+        #expect(layers[2].destination.x - (layers[1].destination.x + layers[1].destination.width) <= 0.011)
+    }
+
+    @Test func picturesAreDownscaledForTheBeRightBackScreen() throws {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 4_000, height: 3_000))
+        let big = renderer.jpegData(withCompressionQuality: 0.9) { context in
+            UIColor.orange.setFill(); context.fill(CGRect(x: 0, y: 0, width: 4_000, height: 3_000))
+        }
+        let small = try #require(ImageResizer.jpeg(from: big, maxPixelSize: 1_920))
+        let image = try #require(UIImage(data: small))
+        #expect(max(image.size.width * image.scale, image.size.height * image.scale) <= 1_920)
+        #expect(ImageResizer.jpeg(from: Data("not an image".utf8), maxPixelSize: 100) == nil)
+    }
+
+    @Test func resourceMonitorReportsRealNumbers() {
+        let sample = ResourceMonitor.sample()
+        #expect(sample.memoryMB > 1)
+        #expect(sample.cpuPercent >= 0)
     }
 }
