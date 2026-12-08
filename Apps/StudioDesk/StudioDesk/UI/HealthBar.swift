@@ -2,52 +2,62 @@
 //  HealthBar.swift
 //  StudioDesk
 //
-//  Source health chips and audio meters.
+//  Source health chips and audio strips, placed under the monitor they describe.
 //
 
 import StudioTransport
 import SwiftUI
 
-struct HealthBar: View {
+/// Mac: frames per second and round trip.
+struct MacHealthChip: View {
     @Environment(StudioModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
-        // Side by side when there is room, stacked in narrow windows.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { chips; Spacer(); strips($model) }
-            VStack(alignment: .leading, spacing: 10) { HStack(spacing: 12) { chips }; strips($model) }
-            VStack(alignment: .leading, spacing: 10) { chips; strips($model) }
-        }
+        HealthChip(symbol: "macbook", title: title, healthy: model.macName != nil && model.macFPS > 0)
+            .accessibilityIdentifier("macHealth")
     }
 
-    @ViewBuilder private var chips: some View {
-        HealthChip(symbol: "macbook", title: macTitle, healthy: model.macName != nil && model.macFPS > 0)
-            .accessibilityIdentifier("macHealth")
-        HealthChip(symbol: "video", title: cameraTitle, healthy: model.cameraState == .live)
+    private var title: String {
+        guard model.macName != nil else { return "Not connected" }
+        var parts = ["\(model.macFPS) fps"]
+        if let rtt = model.roundTripMillis { parts.append(String(format: "%.0f ms", rtt)) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Camera: device name and frames per second.
+struct CameraHealthChip: View {
+    @Environment(StudioModel.self) private var model
+
+    var body: some View {
+        HealthChip(symbol: "video", title: title, healthy: model.cameraState == .live)
             .accessibilityIdentifier("cameraHealth")
     }
 
-    @ViewBuilder private func strips(_ model: Bindable<StudioModel>) -> some View {
-        HStack(spacing: 16) {
-            AudioStrip(title: "Mic", level: self.model.levels.mic, gain: model.micGain, muted: model.micMuted)
-            AudioStrip(title: "Mac", level: self.model.levels.mac, gain: model.macGain, muted: model.macMuted)
-        }
-    }
-
-    private var macTitle: String {
-        guard model.macName != nil else { return "Mac: not connected" }
-        var parts = ["\(model.macFPS) fps"]
-        if let rtt = model.roundTripMillis { parts.append(String(format: "%.0f ms", rtt)) }
-        return "Mac · " + parts.joined(separator: " · ")
-    }
-
-    private var cameraTitle: String {
+    private var title: String {
         switch model.cameraState {
         case .live: "\(model.cameraName ?? "Camera") · \(model.cameraFPS) fps"
         case .waiting: "\(model.cameraName ?? "Camera") · waiting"
         case let .unavailable(reason): reason
         }
+    }
+}
+
+/// Microphone and Mac audio: meter, mute and gain for each.
+struct AudioStrips: View {
+    @Environment(StudioModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { strips($model) }
+            VStack(alignment: .leading, spacing: 8) { strips($model) }
+        }
+    }
+
+    @ViewBuilder private func strips(_ model: Bindable<StudioModel>) -> some View {
+        AudioStrip(title: "Mic", level: self.model.levels.mic, gain: model.micGain, muted: model.micMuted)
+        AudioStrip(title: "Mac", level: self.model.levels.mac, gain: model.macGain, muted: model.macMuted)
     }
 }
 
@@ -59,7 +69,8 @@ private struct HealthChip: View {
     var body: some View {
         Label(title, systemImage: symbol)
             .font(.caption.weight(.medium))
-            .padding(.horizontal, 10).padding(.vertical, 6)
+            .lineLimit(1)
+            .padding(.horizontal, 10).padding(.vertical, 5)
             .background((healthy ? Color.green : Color.orange).opacity(0.18), in: Capsule())
     }
 }
@@ -80,9 +91,10 @@ private struct AudioStrip: View {
                 Text(title).font(.caption2.weight(.bold))
                 ProgressView(value: Double(muted ? 0 : min(level * 4, 1)))
                     .tint(level > 0.22 ? .red : .green)
-                    .frame(width: 90)
+                    .frame(minWidth: 60, maxWidth: 120)
             }
-            Slider(value: $gain, in: 0 ... 2).frame(width: 90)
+            Slider(value: $gain, in: 0 ... 2)
+                .frame(minWidth: 70, maxWidth: 120)
                 .accessibilityLabel("\(title) gain")
         }
     }
