@@ -26,14 +26,15 @@ nonisolated enum Corner: CaseIterable, Sendable {
     /// never smaller than `minimum` in either direction.
     func resize(_ r: NormalizedRect, dx: Double, dy: Double, minimum: Double) -> NormalizedRect {
         var minX = r.x, minY = r.y, maxX = r.x + r.width, maxY = r.y + r.height
+        // Only the dragged edges move; each stops at the frame and at `minimum` from the fixed edge.
         switch self {
-        case .topLeft: minX += dx; minY += dy
-        case .topRight: maxX += dx; minY += dy
-        case .bottomLeft: minX += dx; maxY += dy
-        case .bottomRight: maxX += dx; maxY += dy
+        case .topLeft, .bottomLeft: minX = min(max(minX + dx, 0), maxX - minimum)
+        case .topRight, .bottomRight: maxX = max(min(maxX + dx, 1), minX + minimum)
         }
-        minX = min(max(minX, 0), maxX - minimum); maxX = max(min(maxX, 1), minX + minimum)
-        minY = min(max(minY, 0), maxY - minimum); maxY = max(min(maxY, 1), minY + minimum)
+        switch self {
+        case .topLeft, .topRight: minY = min(max(minY + dy, 0), maxY - minimum)
+        case .bottomLeft, .bottomRight: maxY = max(min(maxY + dy, 1), minY + minimum)
+        }
         return NormalizedRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 }
