@@ -42,8 +42,8 @@ final class ReadmeShotsTest: XCTestCase {
 
         // Screen crop: drag the bottom-right corner to about 60 %, check the label, look at the preview.
         let editor = openCropEditor()
-        let corner = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.995, dy: 0.995))
-        corner.press(forDuration: 0.2, thenDragTo: editor.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)))
+        let corner = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.985))
+        corner.press(forDuration: 0.6, thenDragTo: editor.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)))
         let label = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '% of the screen'")).firstMatch
         XCTAssertTrue(label.waitForExistence(timeout: 5), "crop did not change")
         print("CROP \(label.label)")
