@@ -29,7 +29,12 @@ final class InputMonitor {
     private var monitors: [Any] = []
     private var timer: Timer?
     private var lastPosition: NormalizedPoint?
-    private var lastCursor: NSCursor?
+    /// The last cursor picture sent — compared by content, because macOS hands out a new
+    /// NSCursor object on every query (comparing objects re-sent the PNG 60×/s).
+    private var lastCursorImage: CursorImage?
+    private var ticksSinceShapeCheck = InputMonitor.shapeCheckEvery   // first check happens at once
+    /// Cursor shape is checked 4×/s; position is still sampled 60×/s.
+    static let shapeCheckEvery = 15
 
     init(output: Output) {
         self.output = output
@@ -59,7 +64,8 @@ final class InputMonitor {
         timer?.invalidate()
         timer = nil
         lastPosition = nil
-        lastCursor = nil
+        lastCursorImage = nil
+        ticksSinceShapeCheck = Self.shapeCheckEvery
     }
 
     // MARK: - Private
@@ -84,12 +90,15 @@ final class InputMonitor {
                                        ptsMicros: HostClock.nowMicros(), visible: position != nil))
             lastPosition = position
         }
-        sendCursorImageIfChanged()
+        ticksSinceShapeCheck += 1
+        if ticksSinceShapeCheck >= Self.shapeCheckEvery {
+            ticksSinceShapeCheck = 0
+            sendCursorImageIfChanged()
+        }
     }
 
     private func sendCursorImageIfChanged() {
-        guard let cursor = NSCursor.currentSystem, cursor !== lastCursor else { return }
-        lastCursor = cursor
+        guard let cursor = NSCursor.currentSystem else { return }
         let size = cursor.image.size
         guard size.width > 0, size.height > 0,
               let tiff = cursor.image.tiffRepresentation,
@@ -97,6 +106,8 @@ final class InputMonitor {
         let image = CursorImage(png: png,
                                 hotspot: NormalizedPoint(x: cursor.hotSpot.x / size.width, y: cursor.hotSpot.y / size.height),
                                 pointWidth: size.width, pointHeight: size.height)
-        if image.isValid { output.cursorImage(image) }
+        guard image.isValid, image != lastCursorImage else { return }
+        lastCursorImage = image
+        output.cursorImage(image)
     }
 }
