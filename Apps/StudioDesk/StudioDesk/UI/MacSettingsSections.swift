@@ -1,20 +1,21 @@
 //
-//  MacPanel.swift
+//  MacSettingsSections.swift
 //  StudioDesk
 //
-//  Find and pair with a Mac, pick what it captures, privacy, quality and zoom.
+//  The Mac part of Settings: find and pair with a Mac, what it captures, screen crop,
+//  privacy, quality, Follow and click zoom. Sections only — they live inside Settings.
 //
 
 import StudioProtocol
 import StudioTransport
 import SwiftUI
 
-struct MacPanel: View {
+struct MacSettingsSections: View {
     @Environment(StudioModel.self) private var model
 
     var body: some View {
         @Bindable var model = model
-        Form {
+        Group {
             connectionSection
             if model.macName != nil {
                 Section("Capture") {
@@ -34,6 +35,14 @@ struct MacPanel: View {
                         ForEach(QualityPreset.allCases) { Text($0.title).tag($0) }
                     }
                     .onChange(of: model.quality) { model.applyQuality() }
+                }
+                Section {
+                    ScreenCropEditor(crop: $model.screenCrop,
+                                     thumbnail: model.macSources.displays.first?.thumbnail)
+                } header: {
+                    Text("Screen crop")
+                } footer: {
+                    Text("Drag the corners to stream only part of the Mac screen. Zoom, Follow and the magnifier stay inside the crop.")
                 }
             }
             Section {
@@ -55,7 +64,7 @@ struct MacPanel: View {
                                 format: "%.0f%%", scale: 100)
                 }
             } header: {
-                Text("Follow (⌘F)")
+                Text("Follow the cursor (⌘F)")
             } footer: {
                 Text("Zoom keeps the view zoomed and glides after the cursor. Magnifier keeps the full screen and shows a lens around the cursor.")
             }
