@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Bonjour service browsed to find StudioSender on the Mac without typing an IP. -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_studiodesk-ctl._tcp</string>
+	</array>
+	<!-- Uses only Apple's built-in cryptography (CryptoKit, TLS for RTMPS) — exempt. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>
