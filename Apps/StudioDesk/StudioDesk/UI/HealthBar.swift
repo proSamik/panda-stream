@@ -13,14 +13,25 @@ struct HealthBar: View {
 
     var body: some View {
         @Bindable var model = model
-        HStack(spacing: 12) {
-            HealthChip(symbol: "macbook", title: macTitle, healthy: model.macName != nil && model.macFPS > 0)
-                .accessibilityIdentifier("macHealth")
-            HealthChip(symbol: "video", title: cameraTitle, healthy: model.cameraState == .live)
-                .accessibilityIdentifier("cameraHealth")
-            Spacer()
-            AudioStrip(title: "Mic", level: model.levels.mic, gain: $model.micGain, muted: $model.micMuted)
-            AudioStrip(title: "Mac", level: model.levels.mac, gain: $model.macGain, muted: $model.macMuted)
+        // Side by side when there is room, stacked in narrow windows.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { chips; Spacer(); strips($model) }
+            VStack(alignment: .leading, spacing: 10) { HStack(spacing: 12) { chips }; strips($model) }
+            VStack(alignment: .leading, spacing: 10) { chips; strips($model) }
+        }
+    }
+
+    @ViewBuilder private var chips: some View {
+        HealthChip(symbol: "macbook", title: macTitle, healthy: model.macName != nil && model.macFPS > 0)
+            .accessibilityIdentifier("macHealth")
+        HealthChip(symbol: "video", title: cameraTitle, healthy: model.cameraState == .live)
+            .accessibilityIdentifier("cameraHealth")
+    }
+
+    @ViewBuilder private func strips(_ model: Bindable<StudioModel>) -> some View {
+        HStack(spacing: 16) {
+            AudioStrip(title: "Mic", level: self.model.levels.mic, gain: model.micGain, muted: model.micMuted)
+            AudioStrip(title: "Mac", level: self.model.levels.mac, gain: model.macGain, muted: model.macMuted)
         }
     }
 
