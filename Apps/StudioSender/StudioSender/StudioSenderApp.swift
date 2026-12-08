@@ -5,6 +5,7 @@
 //  Created by Samik Choudhury on 08/12/26.
 //
 
+import StudioTransport
 import SwiftUI
 
 @main
@@ -19,14 +20,32 @@ struct StudioSenderApp: App {
         }
         .windowResizability(.contentSize)
 
-        // Always-available status and quick controls in the menu bar.
-        MenuBarExtra {
+        // Always-available status and quick controls in the menu bar. UI-test copies stay out
+        // of the menu bar so they never sit next to the real app's icon.
+        MenuBarExtra(isInserted: .constant(!controller.isUITesting)) {
             MenuBarView()
                 .environment(controller)
         } label: {
-            Image(systemName: controller.menuBarSymbol)
-                .accessibilityLabel("StudioSender")
+            MenuBarLabel()
+                .environment(controller)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// The menu-bar icon. It is always alive, so it is where a pairing request opens the
+/// main window — the user must see the code even if they closed that window.
+private struct MenuBarLabel: View {
+    @Environment(SenderController.self) private var controller
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Image(systemName: controller.menuBarSymbol)
+            .accessibilityLabel("StudioSender")
+            .onChange(of: controller.pairingRequest?.id) { _, id in
+                guard id != nil else { return }
+                openWindow(id: "main")
+                NSApp.activate()
+            }
     }
 }
