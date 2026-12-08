@@ -30,11 +30,23 @@ struct ContentView: View {
             }
             // The iPad decides the shape: landscape = two columns, portrait = rows.
             GeometryReader { geometry in
-                if geometry.size.width >= geometry.size.height {
-                    landscape(width: geometry.size.width)
-                } else {
-                    portrait
+                Group {
+                    if geometry.size.width >= geometry.size.height {
+                        landscape(width: geometry.size.width)
+                    } else {
+                        portrait
+                    }
                 }
+                // Live comments float over the studio (never in the program).
+                .overlay(alignment: .topTrailing) {
+                    if model.showsChat {
+                        ChatPanel()
+                            .frame(width: min(380, geometry.size.width * 0.9), height: geometry.size.height * 0.85)
+                            .shadow(radius: 12)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
+                }
+                .animation(.snappy, value: model.showsChat)
             }
         }
         .padding()
@@ -137,6 +149,7 @@ struct ContentView: View {
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
                     .accessibilityIdentifier("openSettings")
                 FollowToggle()
+                ChatToggle()
             }
             .labelStyle(isCompact ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
             Spacer(minLength: 8)
@@ -160,6 +173,20 @@ private struct FollowToggle: View {
         .tint(model.zoom.isFollowing ? .accentColor : nil)
         .keyboardShortcut("f", modifiers: .command)
         .accessibilityIdentifier("followToggle")
+    }
+}
+
+/// Shows or hides the live comments panel.
+private struct ChatToggle: View {
+    @Environment(StudioModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Toggle(isOn: $model.showsChat) {
+            Label("Chat", systemImage: "bubble.left.and.bubble.right")
+        }
+        .toggleStyle(.button)
+        .accessibilityIdentifier("chatToggle")
     }
 }
 
