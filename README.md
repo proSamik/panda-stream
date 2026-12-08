@@ -1,5 +1,11 @@
 <p align="center"><img src="docs/images/icon.png" width="128" height="128" alt="StudioDesk app icon: a panda peeking over an iPad, holding a microphone"></p>
 
+<p align="center">
+  <a href="https://github.com/proSamik/studiodesk/stargazers"><img src="https://img.shields.io/github/stars/proSamik/studiodesk?style=social&label=Star%20this%20repo" alt="Star this repo on GitHub"></a>
+  &nbsp;
+  <img src="https://visitor-badge.laobi.icu/badge?page_id=proSamik.studiodesk&left_text=Page%20views" alt="Page views">
+</p>
+
 # StudioDesk
 
 Turn an **iPad Pro into a live-streaming studio**. Your Mac only captures its screen; the iPad
