@@ -15,17 +15,19 @@ final class StudioSenderUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+    }
+
+    /// Every test starts from a fresh, permission-free UI-testing launch.
+    @MainActor
+    private func launchApp() {
         app = XCUIApplication()
         app.launchArguments = ["-UITesting"]
         app.launch()
     }
 
-    override func tearDownWithError() throws {
-        app.terminate()
-    }
-
     @MainActor
     func testMainWindowShowsWaitingStatus() throws {
+        launchApp()
         let window = app.windows["StudioSender"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         XCTAssertEqual(window.staticTexts["status"].value as? String ?? window.staticTexts["status"].label, "Waiting for iPad")
@@ -33,11 +35,13 @@ final class StudioSenderUITests: XCTestCase {
 
     @MainActor
     func testNoTrustedDevicesOnFreshInstall() throws {
+        launchApp()
         XCTAssertTrue(app.windows["StudioSender"].staticTexts["noTrustedDevices"].waitForExistence(timeout: 10))
     }
 
     @MainActor
     func testExplainsSecurityModel() throws {
+        launchApp()
         let note = app.windows["StudioSender"].staticTexts["securityNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 10))
         XCTAssertTrue((note.value as? String ?? note.label).contains("end-to-end encrypted"))
@@ -45,6 +49,7 @@ final class StudioSenderUITests: XCTestCase {
 
     @MainActor
     func testPermissionsSectionPresent() throws {
+        launchApp()
         XCTAssertTrue(app.windows["StudioSender"].staticTexts["Screen Recording"].waitForExistence(timeout: 10))
     }
 
