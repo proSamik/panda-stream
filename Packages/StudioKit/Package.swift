@@ -17,15 +17,20 @@ let package = Package(
         .library(name: "StudioProtocol", targets: ["StudioProtocol"]),
         .library(name: "StudioSecurity", targets: ["StudioSecurity"]),
         .library(name: "StudioTransport", targets: ["StudioTransport"]),
+        .library(name: "StudioCodec", targets: ["StudioCodec"]),
     ],
     targets: [
         .target(name: "StudioClock"),
         .target(name: "StudioProtocol"),
         .target(name: "StudioSecurity", dependencies: ["StudioProtocol"]),
         .target(name: "StudioTransport", dependencies: ["StudioProtocol", "StudioSecurity", "StudioClock"]),
+        .target(name: "StudioCodec", dependencies: ["StudioProtocol"]),
         .testTarget(name: "StudioClockTests", dependencies: ["StudioClock"]),
         .testTarget(name: "StudioProtocolTests", dependencies: ["StudioProtocol"]),
         .testTarget(name: "StudioSecurityTests", dependencies: ["StudioSecurity", "StudioProtocol"]),
         .testTarget(name: "StudioTransportTests", dependencies: ["StudioTransport", "StudioSecurity", "StudioProtocol"]),
+        .testTarget(name: "StudioCodecTests", dependencies: ["StudioCodec", "StudioProtocol"]),
+        .testTarget(name: "StudioKitIntegrationTests",
+                    dependencies: ["StudioCodec", "StudioTransport", "StudioSecurity", "StudioProtocol", "StudioClock"]),
     ]
 )
