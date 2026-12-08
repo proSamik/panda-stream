@@ -15,6 +15,11 @@ final class StudioDeskUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+    }
+
+    /// Every test starts from a fresh, permission-free UI-testing launch.
+    @MainActor
+    private func launchApp() {
         XCUIDevice.shared.orientation = .landscapeLeft
         app = XCUIApplication()
         app.launchArguments = ["-UITesting"]
@@ -22,7 +27,14 @@ final class StudioDeskUITests: XCTestCase {
     }
 
     @MainActor
+    private func waitForLabel(_ element: XCUIElement, toBe label: String, timeout: TimeInterval = 5) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    @MainActor
     func testStudioShowsMonitorsAndFiveScenes() throws {
+        launchApp()
         XCTAssertTrue(app.otherElements["previewMonitor"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.otherElements["programMonitor"].exists)
         for id in ["screen", "screen+camera", "camera", "side", "brb"] {
@@ -32,15 +44,17 @@ final class StudioDeskUITests: XCTestCase {
 
     @MainActor
     func testTappingSceneCutsToProgram() throws {
+        launchApp()
         let programName = app.staticTexts["programSceneName"]
         XCTAssertTrue(programName.waitForExistence(timeout: 10))
-        app.descendants(matching: .any)["scene.brb"].tap()
-        XCTAssertTrue(app.staticTexts["programSceneName"].label == "Be Right Back")
-        XCTAssertEqual(app.staticTexts["previewSceneName"].label, "Screen + Cam") // old program moves to preview
+        app.descendants(matching: .any)["scene.camera"].tap()
+        XCTAssertTrue(waitForLabel(programName, toBe: "Camera"))
+        XCTAssertTrue(waitForLabel(app.staticTexts["previewSceneName"], toBe: "Screen + Cam")) // old program moves to preview
     }
 
     @MainActor
     func testGoLiveNeedsStreamKey() throws {
+        launchApp()
         let goLive = app.buttons["goLive"]
         XCTAssertTrue(goLive.waitForExistence(timeout: 10))
         XCTAssertFalse(goLive.isEnabled)
@@ -49,6 +63,7 @@ final class StudioDeskUITests: XCTestCase {
 
     @MainActor
     func testSavingStreamKeyEnablesGoLiveWithConfirmation() throws {
+        launchApp()
         app.buttons["openSettings"].tap()
         let field = app.secureTextFields["streamKeyField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -68,6 +83,7 @@ final class StudioDeskUITests: XCTestCase {
 
     @MainActor
     func testMacPanelSearchesAndShowsZoomSettings() throws {
+        launchApp()
         app.buttons["openMacPanel"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["searchingForMacs"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.switches["zoomEnabled"].exists)
