@@ -30,9 +30,9 @@ struct ContentView: View {
             // The iPad decides the shape: landscape = two columns, portrait = rows.
             GeometryReader { geometry in
                 if geometry.size.width >= geometry.size.height {
-                    landscape(width: geometry.size.width)
+                    landscape(width: geometry.size.width, height: geometry.size.height)
                 } else {
-                    portrait
+                    portrait(size: geometry.size)
                 }
             }
             .animation(.snappy, value: model.showsChat)
@@ -47,7 +47,7 @@ struct ContentView: View {
 
     /// Landscape: inputs on the left (2/5); on the right the Stream Preview, scene buttons,
     /// and — when open — the live chat underneath.
-    private func landscape(width: CGFloat) -> some View {
+    private func landscape(width: CGFloat, height: CGFloat) -> some View {
         let spacing: CGFloat = 16
         return HStack(alignment: .top, spacing: spacing) {
             VStack(alignment: .leading, spacing: 12) {
@@ -56,35 +56,49 @@ struct ContentView: View {
                 AudioStrips()
             }
             .frame(width: (width - spacing) * 0.4)
-            VStack(alignment: .leading, spacing: 16) {
-                program
-                if model.showsChat {
-                    SceneBar().frame(height: 96)
-                    ChatPanel().frame(maxHeight: .infinity)
-                } else {
+            if model.showsChat {
+                // Chat gets 70 % of the column; preview and small scene icons share the rest.
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        program
+                        SceneBar(compact: true)
+                    }
+                    .frame(height: height * 0.3 - 10)
+                    ChatPanel().frame(height: height * 0.7)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
+                    program
                     SceneBar().frame(maxHeight: .infinity, alignment: .top)
                 }
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
         }
     }
 
-    /// Portrait: the Stream Preview first (with the chat beside it when open), then the inputs
-    /// side by side, scene buttons, audio. Scrolls only if the window is too short for all of it.
-    private var portrait: some View {
+    /// Portrait: the Stream Preview first, then the inputs side by side, scene buttons, audio.
+    /// With chat open, the first row takes 70 % of the height and the chat 55 % of its width.
+    /// Scrolls only if the window is too short for everything.
+    private func portrait(size: CGSize) -> some View {
         ViewThatFits(in: .vertical) {
-            portraitRows
-            ScrollView { portraitRows }
+            portraitRows(size: size)
+            ScrollView { portraitRows(size: size) }
         }
     }
 
-    private var portraitRows: some View {
+    private func portraitRows(size: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if model.showsChat {
                 HStack(alignment: .top, spacing: 16) {
-                    program
-                    ChatPanel().frame(width: 300).frame(maxHeight: 360)
+                    VStack(alignment: .leading, spacing: 8) {
+                        program
+                        SceneBar(compact: true)
+                    }
+                    .frame(width: (size.width - 16) * 0.45)
+                    ChatPanel()
                 }
+                .frame(height: size.height * 0.7)
             } else {
                 program
             }
@@ -92,8 +106,10 @@ struct ContentView: View {
                 macSource
                 cameraSource
             }
-            SceneBar()
-                .frame(minHeight: 120, maxHeight: .infinity)
+            if !model.showsChat {
+                SceneBar()
+                    .frame(minHeight: 120, maxHeight: .infinity)
+            }
             AudioStrips()
         }
     }
@@ -155,8 +171,8 @@ private struct FollowToggle: View {
     var body: some View {
         @Bindable var model = model
         Toggle(isOn: $model.zoom.isFollowing) {
-            Label(model.zoom.followMode == .magnifier ? "Magnifier" : "Follow",
-                  systemImage: model.zoom.followMode == .magnifier ? "magnifyingglass.circle" : "scope")
+            Label(model.zoom.effect == .magnifier ? "Magnifier" : "Follow",
+                  systemImage: model.zoom.effect == .magnifier ? "magnifyingglass.circle" : "scope")
         }
         .toggleStyle(.button)
         .tint(model.zoom.isFollowing ? .accentColor : nil)
