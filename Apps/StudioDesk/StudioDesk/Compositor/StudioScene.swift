@@ -107,10 +107,20 @@ extension StudioScene {
 
     /// Moves a layer's destination so it starts at `origin`, kept fully inside the frame.
     nonisolated mutating func move(_ id: Layer.ID, to origin: CGPoint) {
+        update(id) { layer in
+            let d = layer.destination
+            layer.destination = NormalizedRect(x: min(max(origin.x, 0), 1 - d.width),
+                                               y: min(max(origin.y, 0), 1 - d.height),
+                                               width: d.width, height: d.height)
+        }
+    }
+
+    /// Smallest size a movable layer can be resized to, so it can't be lost.
+    nonisolated static let minimumLayerSize = 0.08
+
+    /// Changes one layer in place (DRY for move, resize and crop).
+    nonisolated mutating func update(_ id: Layer.ID, _ change: (inout Layer) -> Void) {
         guard let index = layers.firstIndex(where: { $0.id == id }) else { return }
-        let d = layers[index].destination
-        layers[index].destination = NormalizedRect(x: min(max(origin.x, 0), 1 - d.width),
-                                                   y: min(max(origin.y, 0), 1 - d.height),
-                                                   width: d.width, height: d.height)
+        change(&layers[index])
     }
 }
