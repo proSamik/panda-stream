@@ -2,7 +2,7 @@
 //  SceneBar.swift
 //  StudioDesk
 //
-//  Large scene buttons: tap = cut to program; long press = send to preview.
+//  Large scene buttons: tap = cut (or crossfade) to Program.
 //
 
 import SwiftUI
@@ -11,20 +11,18 @@ struct SceneBar: View {
     @Environment(StudioModel.self) private var model
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        // Full width and height when the buttons fit; a horizontal scroller in narrow windows.
+        ViewThatFits(in: .horizontal) {
             sceneButtons
+            ScrollView(.horizontal, showsIndicators: false) { sceneButtons }
         }
     }
 
     private var sceneButtons: some View {
         HStack(spacing: 12) {
             ForEach(model.scenes) { scene in
-                SceneButton(scene: scene, isProgram: scene.id == model.programSceneID, isPreview: scene.id == model.previewSceneID)
+                SceneButton(scene: scene, isProgram: scene.id == model.programSceneID)
                     .onTapGesture { model.cut(to: scene.id) }
-                    .contextMenu {
-                        Button("Cut to Program", systemImage: "play.rectangle") { model.cut(to: scene.id) }
-                        Button("Show in Preview", systemImage: "eye") { model.setPreview(scene.id) }
-                    }
             }
         }
     }
@@ -33,15 +31,14 @@ struct SceneBar: View {
 private struct SceneButton: View {
     let scene: StudioScene
     let isProgram: Bool
-    let isPreview: Bool
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: scene.symbol).font(.title2)
-            Text(scene.name).font(.callout.weight(.semibold)).lineLimit(1)
+            Image(systemName: scene.symbol).font(.largeTitle)
+            Text(scene.name).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(minWidth: 120, maxWidth: .infinity, minHeight: 84)
-        .background(isProgram ? Color.red.opacity(0.85) : isPreview ? Color.green.opacity(0.35) : Color.secondary.opacity(0.15),
+        .frame(minWidth: 120, maxWidth: .infinity, minHeight: 84, maxHeight: 200)
+        .background(isProgram ? Color.red.opacity(0.85) : Color.secondary.opacity(0.15),
                     in: RoundedRectangle(cornerRadius: 14))
         .foregroundStyle(isProgram ? .white : .primary)
         .contentShape(RoundedRectangle(cornerRadius: 14))
