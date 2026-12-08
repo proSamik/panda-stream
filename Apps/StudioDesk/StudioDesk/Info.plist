@@ -7,7 +7,7 @@
 	<array>
 		<string>_studiodesk-ctl._tcp</string>
 	</array>
-	<!-- Live-chat defaults from the git-ignored Config/Secrets.local.xcconfig (empty in public
+	<!-- Live-chat and stream-key defaults from the git-ignored Config/Secrets.local.xcconfig (empty in public
 	     builds). Copied into Settings / the Keychain on first launch only. -->
 	<key>StudioDeskYouTubeAPIKey</key>
 	<string>$(STUDIODESK_YOUTUBE_API_KEY)</string>
@@ -15,6 +15,8 @@
 	<string>$(STUDIODESK_YOUTUBE_HANDLE)</string>
 	<key>StudioDeskTwitchChannel</key>
 	<string>$(STUDIODESK_TWITCH_CHANNEL)</string>
+	<key>StudioDeskYouTubeStreamKey</key>
+	<string>$(STUDIODESK_YOUTUBE_STREAM_KEY)</string>
 	<!-- Uses only Apple's built-in cryptography (CryptoKit, TLS for RTMPS) — exempt. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
