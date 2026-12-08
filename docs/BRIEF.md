@@ -336,3 +336,28 @@ These changes to the tables above are part of protocol version 1, as rule 2 requ
 - `caret` is not implemented. It needs the Accessibility API, which the Mac App Store sandbox does not allow for reading other apps.
 
 **Program pixel format.** The compositor renders BGRA IOSurfaces. VideoToolbox converts them to YUV in hardware inside HaishinKit's encoder.
+
+## As-built amendments (protocol v2)
+
+v2 sends the Mac's camera and microphone to the iPad as separate encrypted streams, so the iPad stays the one place where everything is mixed. A v1 build and a v2 build refuse to talk to each other.
+
+| Media kind | Stream |
+| --- | --- |
+| 1 | Mac screen (video) |
+| 2 | Mac system audio (AAC) |
+| 3 | UDP bind (iPad → Mac) |
+| **4** | **Mac camera (HEVC 1080p30, 6 Mbps)**: built-in camera, a USB webcam such as a DJI Osmo Pocket, or an iPhone via Continuity Camera |
+| **5** | **Mac microphone (AAC)** |
+
+- `frameSeq` counts per kind, and the AEAD nonce includes the kind, so the streams never share a nonce.
+- Each video stream is reassembled, loss-tracked and keyframe-recovered on its own. Losing camera frames never stalls the screen.
+
+| type | Direction | Payload | Purpose |
+| --- | --- | --- | --- |
+| `requestKeyframe` | iPad → Mac | media kind | Keyframe for one stream (was: no payload) |
+| `listDevices` / `devices` | iPad ↔ Mac | cameras and microphones (id, name, built-in / external / continuity) | Device pickers on the iPad |
+| `setCamera` / `setMicrophone` | iPad → Mac | device id, or none = off | Mac capture starts only for a chosen device, while the iPad streams, outside privacy mode |
+| `setSystemAudio` | iPad → Mac | on/off (default on) | Off stops ScreenCaptureKit audio capture on the Mac |
+| `sources` | Mac → iPad | + optional JPEG thumbnail per display/window (≤ 24 KB) | Thumbnails in the source picker |
+
+The Mac sandbox now also has the camera and audio-input entitlements, each with a usage description.
