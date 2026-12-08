@@ -20,6 +20,14 @@ public struct ReassembledFrame: Sendable, Equatable {
     public let flags: MediaFlags
     public let ptsMicros: UInt64
     public let payload: Data
+
+    public init(kind: MediaKind, frameSeq: UInt32, flags: MediaFlags, ptsMicros: UInt64, payload: Data) {
+        self.kind = kind
+        self.frameSeq = frameSeq
+        self.flags = flags
+        self.ptsMicros = ptsMicros
+        self.payload = payload
+    }
 }
 
 public enum ReassemblerEvent: Sendable, Equatable {
