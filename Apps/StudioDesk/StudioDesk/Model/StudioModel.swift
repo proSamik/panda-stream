@@ -23,7 +23,6 @@ final class StudioModel {
     // MARK: Scenes
     private(set) var scenes: [StudioScene]
     private(set) var programSceneID: String
-    private(set) var previewSceneID: String
     var crossfades = true
     private var transition: (from: StudioScene, start: CFTimeInterval)?
     static let crossfadeDuration: CFTimeInterval = 0.3
@@ -33,13 +32,21 @@ final class StudioModel {
     private(set) var macState: ReceiverState?
     private(set) var macName: String?
     private(set) var macSources = SourceList()
+    /// What the Mac is capturing; `nil` = the Mac's main display (its default).
+    private(set) var selectedSource: SourceSelection?
     private(set) var senderState: SenderState = .idle
     private(set) var roundTripMillis: Double?
     private(set) var macFPS = 0
     private(set) var macLossPercent = 0.0
     private(set) var isMacPrivate = false
     var quality: QualityPreset = .sharp1440p60
-    var zoom = ZoomSettings() { didSet { animator.settings = zoom } }
+    var zoom = ZoomSettings() {
+        didSet {
+            animator.settings = zoom
+            if !isUITesting, let data = try? JSONEncoder().encode(zoom) { UserDefaults.standard.set(data, forKey: Self.zoomKey) }
+        }
+    }
+    private static let zoomKey = "zoomSettings.v1"
 
     // MARK: Camera
     private(set) var cameraName: String?
@@ -64,8 +71,10 @@ final class StudioModel {
     private(set) var banner: String?
 
     // MARK: Plumbing
-    let previewView: MTKView
-    let programView: MTKView
+    /// Raw inputs (left column) and the merged program (right column).
+    let macView: MetalLayerView
+    let cameraView: MetalLayerView
+    let programView: MetalLayerView
     private let compositor: Compositor?
     private let camera: CameraSource
     private let audio = AudioMixer()
@@ -79,6 +88,8 @@ final class StudioModel {
     private var animator = ZoomAnimator()
     private var cursorTexture: MTLTexture?
     private var cursorImage: CursorImage?
+    /// The user chose Disconnect: don't silently reconnect until they pick a Mac again.
+    private var userDisconnected = false
     private var displayLink: CADisplayLink?
     private var lastTick: CFTimeInterval = 0
     private var statsTimer: Timer?
@@ -88,8 +99,40 @@ final class StudioModel {
     }
 
     var programScene: StudioScene { scene(programSceneID) }
-    var previewScene: StudioScene { scene(previewSceneID) }
     var isLive: Bool { publishState != .idle }
+
+    var isPairing: Bool {
+        if case .pairing = macState { true } else { false }
+    }
+
+    /// What a monitor showing the Mac layer should say while there is no Mac picture.
+    var macPlaceholder: String? {
+        guard macFPS == 0 else { return nil }
+        switch macState {
+        case .none, .disconnected:
+            return macs.isEmpty ? "Looking for your Mac… Open StudioSender on the same Wi-Fi."
+                                : "Tap the Mac button to connect to \(macs[0].name)."
+        case .connecting:
+            return "Connecting to the Mac…"
+        case .pairing:
+            return "Check the pairing code on both screens."
+        case .connected:
+            return senderState == .permissionMissing
+                ? "On the Mac, allow Screen Recording for StudioSender, then reopen it."
+                : "Waiting for the Mac’s screen…"
+        }
+    }
+
+    /// What the camera monitor should say while there is no camera picture.
+    var cameraPlaceholder: String? {
+        switch cameraState {
+        case .live: nil
+        case .waiting: "Starting \(cameraName ?? "the camera")…"
+        case let .unavailable(reason): reason
+        }
+    }
+
+    func showsMac(_ scene: StudioScene) -> Bool { scene.layers.contains { $0.source == .mac } }
 
     init(isUITesting: Bool = ProcessInfo.processInfo.arguments.contains("-UITesting")) {
         self.isUITesting = isUITesting
@@ -101,12 +144,16 @@ final class StudioModel {
         identity = try? DeviceIdentity.loadOrCreate(in: store)
         scenes = isUITesting ? StudioScene.builtIn : SceneStore.standard.load()
         programSceneID = StudioScene.screenWithCamera.id
-        previewSceneID = StudioScene.cameraOnly.id
         compositor = Compositor()
         camera = CameraSource()
-        previewView = Self.makeMonitor(device: compositor?.device)
-        programView = Self.makeMonitor(device: compositor?.device)
+        macView = MetalLayerView(device: compositor?.device, drawableSize: CGSize(width: 960, height: 540))
+        cameraView = MetalLayerView(device: compositor?.device, drawableSize: CGSize(width: 960, height: 540))
+        programView = MetalLayerView(device: compositor?.device)
         refreshKeyState()
+        if !isUITesting, let data = UserDefaults.standard.data(forKey: Self.zoomKey),
+           let saved = try? JSONDecoder().decode(ZoomSettings.self, from: data) {
+            zoom = saved
+        }
         wireUp()
     }
 
@@ -126,17 +173,11 @@ final class StudioModel {
 
     // MARK: - Scenes
 
-    /// One tap on a scene button = cut (or a 300 ms crossfade) to that scene.
+    /// One tap on a scene button = cut (or a 300 ms crossfade) to that scene on Program.
     func cut(to id: String) {
         guard id != programSceneID, scenes.contains(where: { $0.id == id }) else { return }
         if crossfades { transition = (programScene, CACurrentMediaTime()) }
-        previewSceneID = programSceneID
         programSceneID = id
-    }
-
-    func setPreview(_ id: String) {
-        guard scenes.contains(where: { $0.id == id }) else { return }
-        previewSceneID = id
     }
 
     func resetScenes() {
@@ -152,6 +193,7 @@ final class StudioModel {
 
     func connect(to discovered: DiscoveredMac) {
         guard let identity else { return showBanner("Keychain unavailable.") }
+        userDisconnected = false
         mac?.stop()
         animator.reset()
         lastMacName = discovered.name
@@ -167,6 +209,7 @@ final class StudioModel {
     }
 
     func disconnectMac() {
+        userDisconnected = true
         mac?.stop()
         mac = nil
         macState = nil
@@ -175,7 +218,12 @@ final class StudioModel {
 
     func confirmPairing() { mac?.session.confirmPairing() }
 
-    func select(_ selection: SourceSelection) { mac?.session.send(.selectSource(selection)) }
+    func select(_ selection: SourceSelection?) {
+        selectedSource = selection
+        // "Main display" goes back to the first display the Mac listed (its main one).
+        let chosen = selection ?? macSources.displays.first.map { .display(id: $0.id, excludedBundleIDs: []) }
+        if let chosen { mac?.session.send(.selectSource(chosen)) }
+    }
     func refreshSources() { mac?.session.send(.listSources) }
 
     func setMacPrivacy(_ enabled: Bool) {
@@ -193,14 +241,32 @@ final class StudioModel {
         switch state {
         case let .connected(name, _):
             macName = name
+            if banner == Self.reconnectingBanner { banner = nil }
             applyQuality()
             mac?.session.send(.listSources)
             mac?.session.send(.start)
         case let .disconnected(reason):
             macName = nil
-            showBanner("Mac disconnected: \(reason)")
+            // Refusals and version problems need the user; anything else just reconnects.
+            let needsUser = reason.contains("declined") || reason.contains("update") || reason.contains("Version")
+            showBanner(needsUser ? reason : Self.reconnectingBanner)
+            retryConnection(after: reason)
         default:
             break
+        }
+    }
+
+    private static let reconnectingBanner = "Lost the connection to the Mac — reconnecting…"
+
+    /// Network blips and pairing time-outs retry by themselves; a refusal on the Mac does not.
+    private func retryConnection(after reason: String) {
+        guard !userDisconnected, !reason.contains("declined") else { return }
+        let target = macs.first { $0.name == lastMacName }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self, let target, !userDisconnected, macName == nil,
+                  case .disconnected = macState else { return }
+            connect(to: target)
         }
     }
 
@@ -315,15 +381,17 @@ final class StudioModel {
         if let programBuffer, let target = compositor.texture(for: programBuffer, keepAlive: &keepAlive) {
             compositor.encode(scene: programScene, from: transition?.from, progress: progress, frames: frames,
                               overlay: overlay, into: target, commandBuffer: commandBuffer)
-            if let drawable = programView.currentDrawable {
+            if let drawable = programView.nextDrawable() {
                 compositor.present(programBuffer, into: drawable.texture, commandBuffer: commandBuffer)
                 commandBuffer.present(drawable)
             }
         } else if isLive {
             publisher.countDroppedFrame()
         }
-        if let drawable = previewView.currentDrawable {
-            compositor.encode(scene: previewScene, from: nil, progress: 1, frames: frames, overlay: overlay,
+        // Source monitors: each input exactly as it arrives (no zoom, no overlays).
+        for (view, scene) in [(macView, Self.macMonitor), (cameraView, Self.cameraMonitor)] {
+            guard let drawable = view.nextDrawable() else { continue }
+            compositor.encode(scene: scene, from: nil, progress: 1, frames: frames, overlay: MacOverlay(),
                               into: drawable.texture, commandBuffer: commandBuffer)
             commandBuffer.present(drawable)
         }
@@ -353,9 +421,16 @@ final class StudioModel {
         overlay.pulses = animator.pulses.map { pulse in
             (pulse.position, min(1, Double(now &- pulse.startMicros) / Double(ZoomAnimator.pulseDuration)))
         }
-        if isMacPrivate { overlay.cursor = nil; overlay.pulses = [] }
+        overlay.magnifierCenter = animator.magnifierCenter
+        overlay.magnifier = zoom.magnifier
+        if isMacPrivate { overlay.cursor = nil; overlay.pulses = []; overlay.magnifierCenter = nil }
         return overlay
     }
+
+    private static let macMonitor = StudioScene(id: "monitor.mac", name: "Mac Screen", symbol: "macbook",
+                                                layers: [Layer(source: .mac)])
+    private static let cameraMonitor = StudioScene(id: "monitor.camera", name: "Camera", symbol: "video",
+                                                   layers: [Layer(source: .camera)])
 
     // MARK: - Wiring
 
@@ -374,7 +449,10 @@ final class StudioModel {
         browser.onChange = { [weak self] macs in
             guard let self else { return }
             self.macs = macs
-            if mac == nil, let last = lastMacName, let match = macs.first(where: { $0.name == last }) {
+            // Connect by itself to the last Mac, or to the only Mac around. Pairing still
+            // needs the user to confirm the code on both screens, so this is safe.
+            guard mac == nil, !userDisconnected else { return }
+            if let match = macs.first(where: { $0.name == lastMacName }) ?? (macs.count == 1 ? macs.first : nil) {
                 connect(to: match)
             }
         }
@@ -399,20 +477,6 @@ final class StudioModel {
         if cameraFPS > 0 { cameraState = .live }
         levels = audio.levels
         publishStats = publisher.stats
-    }
-
-    private static func makeMonitor(device: MTLDevice?) -> MTKView {
-        let view = MTKView(frame: CGRect(x: 0, y: 0, width: 640, height: 360), device: device)
-        view.colorPixelFormat = Compositor.pixelFormat
-        view.framebufferOnly = true
-        view.isPaused = true
-        view.enableSetNeedsDisplay = false
-        // Fixed 16:9 drawable; the layer scales it to fit whatever space the UI gives it.
-        view.autoResizeDrawable = false
-        view.drawableSize = CGSize(width: 1_280, height: 720)
-        view.contentMode = .scaleAspectFit
-        view.backgroundColor = .black
-        return view
     }
 }
 
