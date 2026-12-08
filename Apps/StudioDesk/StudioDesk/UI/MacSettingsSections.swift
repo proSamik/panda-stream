@@ -46,14 +46,18 @@ struct MacSettingsSections: View {
                 }
             }
             Section {
-                Toggle("Follow the cursor", isOn: $model.zoom.isFollowing).accessibilityIdentifier("followEnabled")
-                Picker("Follow with", selection: $model.zoom.followMode) {
-                    Text("Zoom").tag(ZoomSettings.FollowMode.zoom)
-                    Text("Magnifier").tag(ZoomSettings.FollowMode.magnifier)
+                Picker("Cursor effect", selection: $model.zoom.effect) {
+                    Text("Zoom").tag(ZoomSettings.CursorEffect.zoom)
+                    Text("Magnifier").tag(ZoomSettings.CursorEffect.magnifier)
                 }
                 .pickerStyle(.segmented)
-                if model.zoom.followMode == .zoom {
+                .accessibilityIdentifier("cursorEffect")
+                Toggle("Follow the cursor all the time (⌘F)", isOn: $model.zoom.isFollowing).accessibilityIdentifier("followEnabled")
+                Toggle("React to clicks", isOn: $model.zoom.isEnabled).accessibilityIdentifier("zoomEnabled")
+                if model.zoom.effect == .zoom {
+                    LevelSlider(title: "Click zoom", value: $model.zoom.level, range: ZoomSettings.levelRange)
                     LevelSlider(title: "Follow zoom", value: $model.zoom.followLevel, range: ZoomSettings.followLevelRange)
+                    Toggle("Pan with the cursor while zoomed", isOn: $model.zoom.followsCursor)
                 } else {
                     Picker("Lens shape", selection: $model.zoom.magnifier.shape) {
                         ForEach(MagnifierSettings.Shape.allCases) { Text($0.rawValue.capitalized).tag($0) }
@@ -64,14 +68,9 @@ struct MacSettingsSections: View {
                                 format: "%.0f%%", scale: 100)
                 }
             } header: {
-                Text("Follow the cursor (⌘F)")
+                Text("Cursor effect")
             } footer: {
-                Text("Zoom keeps the view zoomed and glides after the cursor. Magnifier keeps the full screen and shows a lens around the cursor.")
-            }
-            Section("Click zoom (when Follow is off)") {
-                Toggle("Zoom on click", isOn: $model.zoom.isEnabled).accessibilityIdentifier("zoomEnabled")
-                LevelSlider(title: "Zoom level", value: $model.zoom.level, range: ZoomSettings.levelRange)
-                Toggle("Pan with the cursor while zoomed", isOn: $model.zoom.followsCursor)
+                Text("Zoom enlarges the whole picture; Magnifier keeps the full screen and shows a lens around the cursor. Both react to clicks (for 2.5 s) and, with Follow on, track the cursor all the time.")
             }
         }
     }
