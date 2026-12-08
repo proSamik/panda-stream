@@ -2,25 +2,60 @@
 //  ZoomAnimator.swift
 //  StudioDesk
 //
-//  Owns the Mac layer's crop rect:
-//  • click → zoom to `level`× centred on the click, clamped to the source edges,
-//  • while zoomed, follow the cursor with a dead zone (middle 60 % of the view),
-//  • 2.5 s without clicks → ease back to 1×,
-//  • every event is applied when the displayed Mac frame reaches the event's
-//    timestamp, so the zoom starts on the exact frame where the click happened.
-//  Motion is a critically damped spring (~350 ms). Pure value type — unit tested.
+//  Owns the Mac layer's crop rect and the cursor effects (modelled on Subclip Live):
+//  • Click zoom (Follow off): click → zoom to `level`× centred on the click, clamped to the
+//    source edges; while zoomed, pan with a dead zone (middle 60 %); 2.5 s idle → back to 1×.
+//  • Follow → Zoom: stay zoomed at `followLevel`× and glide after the cursor.
+//  • Follow → Magnifier: stay at 1× and show a lens that follows the cursor.
+//  Every event is applied when the displayed Mac frame reaches the event's timestamp, so
+//  effects start on the exact frame where the click happened. Motion is a critically
+//  damped spring (~350 ms). Pure value type — unit tested.
 //
 
 import Foundation
 import StudioProtocol
 
+nonisolated struct MagnifierSettings: Codable, Equatable, Sendable {
+    enum Shape: String, Codable, CaseIterable, Identifiable, Sendable {
+        case circle, square, rectangle
+        var id: String { rawValue }
+    }
+
+    var shape: Shape = .circle
+    /// Circle/square side as a fraction of the frame height.
+    var size = 0.32
+    /// Rectangle size as fractions of the frame width/height.
+    var width = 0.34
+    var height = 0.28
+    var magnification = 2.0
+
+    static let sizeRange = 0.12 ... 1.0
+    static let magnificationRange = 1.25 ... 6.0
+}
+
 nonisolated struct ZoomSettings: Codable, Equatable, Sendable {
+    enum FollowMode: String, Codable, CaseIterable, Identifiable, Sendable {
+        case zoom, magnifier
+        var id: String { rawValue }
+    }
+
+    /// Click zoom (used while Follow is off).
     var isEnabled = true
     var level = 1.8
     var followsCursor = true
     var idleSeconds = 2.5
 
-    static let levelRange = 1.2 ... 3.0
+    /// Follow the cursor continuously.
+    var isFollowing = false
+    var followMode: FollowMode = .zoom
+    var followLevel = 1.5
+    var magnifier = MagnifierSettings()
+
+    /// Up to 5×: past ~3× a 1440p capture starts to look soft, but the choice is the user's.
+    static let levelRange = 1.2 ... 5.0
+    static let followLevelRange = 1.2 ... 6.0
+
+    var showsMagnifier: Bool { isFollowing && followMode == .magnifier }
 }
 
 nonisolated struct ClickPulse: Equatable, Sendable {
@@ -76,19 +111,21 @@ nonisolated struct ZoomAnimator: Sendable {
     ///   - dt: seconds since the previous call.
     mutating func advance(displayedPTS: UInt64, dt: Double) -> NormalizedRect {
         applyDueEvents(upTo: displayedPTS)
-        if let last = lastActivity, displayedPTS > last,
-           Double(displayedPTS - last) / 1_000_000 > settings.idleSeconds {
-            targetScale = 1
-            targetCenter = (0.5, 0.5)
-        }
-        if !settings.isEnabled {
-            targetScale = 1
-            targetCenter = (0.5, 0.5)
+        if settings.isFollowing {
+            applyFollow()
+        } else if !settings.isEnabled {
+            zoomOut()
+        } else if let last = lastActivity, displayedPTS > last,
+                  Double(displayedPTS - last) / 1_000_000 > settings.idleSeconds {
+            zoomOut()
         }
         step(dt: min(max(dt, 0), 0.1))
         pulses.removeAll { displayedPTS > $0.startMicros && displayedPTS - $0.startMicros > Self.pulseDuration }
         return crop
     }
+
+    /// Where the magnifier lens should be, when Follow → Magnifier is on and the cursor is visible.
+    var magnifierCenter: NormalizedPoint? { settings.showsMagnifier ? cursor : nil }
 
     mutating func reset() {
         self = ZoomAnimator(settings: settings)
@@ -117,14 +154,14 @@ nonisolated struct ZoomAnimator: Sendable {
         pulses.append(ClickPulse(position: click.position, startMicros: click.ptsMicros))
         cursor = click.position
         lastActivity = click.ptsMicros
-        guard settings.isEnabled else { return }
+        guard settings.isEnabled, !settings.isFollowing else { return }
         targetScale = min(max(settings.level, ZoomSettings.levelRange.lowerBound), ZoomSettings.levelRange.upperBound)
         targetCenter = Self.clampedCenter((click.position.x, click.position.y), scale: targetScale)
     }
 
     private mutating func handleCursor(_ update: CursorUpdate) {
         cursor = update.visible ? update.position : nil
-        guard update.visible, settings.followsCursor, isZoomed else { return }
+        guard update.visible, settings.followsCursor, isZoomed, !settings.isFollowing else { return }
         // Move only when the cursor leaves the middle 60 % of the zoomed view.
         let half = 0.5 / targetScale * Self.deadZone
         var next = targetCenter
@@ -132,6 +169,22 @@ nonisolated struct ZoomAnimator: Sendable {
         if p.x < next.x - half { next.x = p.x + half } else if p.x > next.x + half { next.x = p.x - half }
         if p.y < next.y - half { next.y = p.y + half } else if p.y > next.y + half { next.y = p.y - half }
         targetCenter = Self.clampedCenter(next, scale: targetScale)
+    }
+
+    private mutating func applyFollow() {
+        switch settings.followMode {
+        case .zoom:
+            guard let cursor else { return }
+            targetScale = min(max(settings.followLevel, ZoomSettings.followLevelRange.lowerBound), ZoomSettings.followLevelRange.upperBound)
+            targetCenter = Self.clampedCenter((cursor.x, cursor.y), scale: targetScale)
+        case .magnifier:
+            zoomOut()
+        }
+    }
+
+    private mutating func zoomOut() {
+        targetScale = 1
+        targetCenter = (0.5, 0.5)
     }
 
     private mutating func step(dt: Double) {
