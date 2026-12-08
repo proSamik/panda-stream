@@ -17,7 +17,7 @@ struct PacketizerReassemblerTests {
         events.compactMap { if case let .frame(f) = $0 { f } else { nil } }
     }
 
-    private func needsKeyframe(_ events: [ReassemblerEvent]) -> Bool { events.contains(.keyframeNeeded) }
+    private func needsKeyframe(_ events: [ReassemblerEvent]) -> Bool { events.contains(.keyframeNeeded(.video)) }
 
     @Test func datagramsNeverExceedLimit() throws {
         var packetizer = Packetizer(cipher: cipher)
@@ -88,11 +88,11 @@ struct PacketizerReassemblerTests {
         // Non-key frames after loss are discarded until a keyframe arrives.
         let events = reassembler.ingest(after[0], nowMicros: 50_000)
         #expect(frames(events).isEmpty)
-        #expect(reassembler.isAwaitingKeyframe)
+        #expect(reassembler.isAwaitingKeyframe(.video))
 
         let recovery = try packetizer.packetize(.pattern(count: 100), kind: .video, flags: .keyframe, ptsMicros: 3)
         #expect(frames(reassembler.ingest(recovery[0], nowMicros: 60_000)).count == 1)
-        #expect(!reassembler.isAwaitingKeyframe)
+        #expect(!reassembler.isAwaitingKeyframe(.video))
     }
 
     @Test func sequenceGapCountsAsLoss() throws {
@@ -168,6 +168,45 @@ struct PacketizerReassemblerTests {
         var reassembler = FrameReassembler(cipher: cipher, frameInterval: interval)
         let d = try packetizer.packetize(.pattern(count: 8), kind: .bind, ptsMicros: 0)
         #expect(frames(reassembler.ingest(d[0], nowMicros: 0)).isEmpty)
+    }
+
+    @Test func screenAndCameraReassembleIndependently() throws {
+        var packetizer = Packetizer(cipher: cipher)
+        var reassembler = FrameReassembler(cipher: cipher, frameInterval: interval)
+        let screen = Data.pattern(count: 3_000, seed: 1), camera = Data.pattern(count: 2_500, seed: 2)
+        // Same sequence numbers on both streams must not collide.
+        let s0 = try packetizer.packetize(screen, kind: .video, flags: .keyframe, ptsMicros: 1)
+        let c0 = try packetizer.packetize(camera, kind: .cameraVideo, flags: .keyframe, ptsMicros: 2)
+        var out: [ReassembledFrame] = []
+        for d in zip(s0, c0).flatMap({ [$0, $1] }) + s0.dropFirst(c0.count) + c0.dropFirst(s0.count) {
+            out += frames(reassembler.ingest(d, nowMicros: 0))
+        }
+        #expect(out.count == 2)
+        #expect(out.first { $0.kind == .video }?.payload == screen)
+        #expect(out.first { $0.kind == .cameraVideo }?.payload == camera)
+    }
+
+    @Test func cameraLossDoesNotStallTheScreen() throws {
+        var packetizer = Packetizer(cipher: cipher)
+        var reassembler = FrameReassembler(cipher: cipher, frameInterval: interval)
+        _ = reassembler.ingest(try packetizer.packetize(.pattern(count: 10), kind: .video, flags: .keyframe, ptsMicros: 0)[0], nowMicros: 0)
+        _ = reassembler.ingest(try packetizer.packetize(.pattern(count: 10), kind: .cameraVideo, flags: .keyframe, ptsMicros: 0)[0], nowMicros: 0)
+        _ = try packetizer.packetize(.pattern(count: 10), kind: .cameraVideo, ptsMicros: 1)          // camera frame lost
+        let camera = reassembler.ingest(try packetizer.packetize(.pattern(count: 10), kind: .cameraVideo, ptsMicros: 2)[0], nowMicros: 1)
+        #expect(camera.contains(.keyframeNeeded(.cameraVideo)))
+        #expect(!camera.contains(.keyframeNeeded(.video)))
+        #expect(reassembler.isAwaitingKeyframe(.cameraVideo))
+        #expect(!reassembler.isAwaitingKeyframe(.video))
+        // The screen keeps flowing.
+        let screen = reassembler.ingest(try packetizer.packetize(.pattern(count: 10), kind: .video, ptsMicros: 3)[0], nowMicros: 2)
+        #expect(frames(screen).count == 1)
+    }
+
+    @Test func micAudioIsDeliveredLikeSystemAudio() throws {
+        var packetizer = Packetizer(cipher: cipher)
+        var reassembler = FrameReassembler(cipher: cipher, frameInterval: interval)
+        let out = frames(reassembler.ingest(try packetizer.packetize(.pattern(count: 300), kind: .micAudio, ptsMicros: 9)[0], nowMicros: 0))
+        #expect(out.first?.kind == .micAudio)
     }
 
     @Test func serialNumberComparisonHandlesWrap() {
