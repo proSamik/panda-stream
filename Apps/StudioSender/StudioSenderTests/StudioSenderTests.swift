@@ -5,6 +5,7 @@
 //  Created by Samik Choudhury on 08/12/26.
 //
 
+@preconcurrency import AVFoundation
 import CoreGraphics
 import StudioProtocol
 import Testing
@@ -76,5 +77,33 @@ struct ScreenGeometryTests {
 
         let small = ScreenGeometry.outputSize(sourcePixels: CGSize(width: 1_280, height: 720), limit: limit)
         #expect(small == CGSize(width: 1_280, height: 720))
+    }
+}
+
+struct DeviceCatalogTests {
+    @Test func deviceTypesMapToKinds() {
+        #expect(DeviceCatalog.kind(of: .builtInWideAngleCamera) == .builtIn)
+        #expect(DeviceCatalog.kind(of: .microphone) == .builtIn)
+        #expect(DeviceCatalog.kind(of: .continuityCamera) == .continuity)
+        #expect(DeviceCatalog.kind(of: .external) == .external)   // e.g. a DJI Osmo Pocket in webcam mode
+    }
+
+    @Test func unknownDeviceIDsResolveToNothing() {
+        #expect(DeviceCatalog.device("not-a-device", in: DeviceCatalog.cameras()) == nil)
+        #expect(DeviceCatalog.device(nil, in: DeviceCatalog.cameras()) == nil)
+    }
+
+    @Test func thumbnailsStayUnderTheWireLimit() throws {
+        let width = SourceCatalog.thumbnailWidth, height = SourceCatalog.thumbnailWidth * 10 / 16
+        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        for x in stride(from: 0, to: width, by: 7) {   // busy pattern = worst case for JPEG
+            context.setFillColor(CGColor(red: Double(x % 255) / 255, green: 0.5, blue: Double((x * 3) % 255) / 255, alpha: 1))
+            context.fill(CGRect(x: x, y: 0, width: 3, height: height))
+        }
+        let image = try #require(context.makeImage())
+        let jpeg = try #require(SourceCatalog.jpeg(image, maxBytes: SourceThumbnail.maxBytes))
+        #expect(jpeg.count <= SourceThumbnail.maxBytes)
     }
 }
