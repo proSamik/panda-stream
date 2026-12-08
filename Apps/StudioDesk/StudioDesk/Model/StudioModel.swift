@@ -96,6 +96,8 @@ final class StudioModel {
     private(set) var liveSince: Date?
     private(set) var publishStats = Publisher.Stats()
     private(set) var thermalState = ProcessInfo.processInfo.thermalState
+    /// This app's memory footprint and CPU, refreshed every second (Settings ▸ Diagnostics).
+    private(set) var resources = ResourceMonitor.Sample(memoryMB: 0, cpuPercent: 0)
     private(set) var banner: String?
 
     // MARK: Live chat (streamer only, never in the program)
@@ -410,7 +412,8 @@ final class StudioModel {
 
     /// Decoded once per cursor shape change (not a hot path).
     private func loadCursor(_ image: CursorImage) {
-        guard image.isValid, let device = compositor?.device else { return }
+        // Same picture again → nothing to do (decoding a texture on the main thread is not free).
+        guard image.isValid, image != cursorImage, let device = compositor?.device else { return }
         cursorImage = image
         cursorTexture = try? MTKTextureLoader(device: device).newTexture(data: image.png, options: [.SRGB: false])
     }
@@ -656,6 +659,7 @@ final class StudioModel {
         if iPadCameraFPS > 0 { iPadCameraState = .live }
         levels = audio.levels
         publishStats = publisher.stats
+        resources = ResourceMonitor.sample()
     }
 }
 
@@ -686,9 +690,9 @@ nonisolated enum QualityPreset: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .sharp1440p60: "1440p60 · HEVC 15 Mbps"
-        case .balanced1080p60: "1080p60 · HEVC 10 Mbps"
-        case .light1080p30: "1080p30 · HEVC 6 Mbps"
+        case .sharp1440p60: "1440p, 60 fps (15 Mbps)"
+        case .balanced1080p60: "1080p, 60 fps (10 Mbps)"
+        case .light1080p30: "1080p, 30 fps (6 Mbps)"
         }
     }
 
