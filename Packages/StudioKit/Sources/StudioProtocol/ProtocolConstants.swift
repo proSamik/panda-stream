@@ -9,7 +9,8 @@
 
 public enum ProtocolConstants {
     /// Wire protocol version. Mismatched builds refuse to talk to each other.
-    public static let version: UInt8 = 1
+    /// v2: Mac camera + microphone streams, device lists, system-audio switch, source thumbnails.
+    public static let version: UInt8 = 2
 
     /// `"SD"` — first two bytes of every media datagram.
     public static let magic: UInt16 = 0x5344
