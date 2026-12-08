@@ -39,6 +39,8 @@ public final class ReceiverSession: @unchecked Sendable {
     private var sessionInfo: SessionInfo?
     private var confirmedHere = false
     private var approvedByMac = false
+    /// The Mac said it is waiting for its user to click Allow.
+    private var macIsAsking = false
 
     public private(set) var state: ReceiverState = .connecting {
         didSet { if state != oldValue { onStateChange?(state) } }
@@ -123,7 +125,7 @@ public final class ReceiverSession: @unchecked Sendable {
             switch pairing {
             case .trusted, .approved: approvedByMac = true
             case .denied: return finish("The Mac declined pairing.")
-            case .awaitingApproval: break
+            case .awaitingApproval: macIsAsking = true
             }
             advance()
         case let .sessionReady(info):
@@ -146,7 +148,11 @@ public final class ReceiverSession: @unchecked Sendable {
     private func advance() {
         guard let keys else { return }
         guard approvedByMac, confirmedHere, let info = sessionInfo else {
-            state = .pairing(code: keys.pairingCode, macName: keys.peerName, confirmedHere: confirmedHere, approvedByMac: approvedByMac)
+            // Show the pairing code only when someone actually has to confirm it — not for the
+            // instant between the handshake and a trusted Mac's "trusted" reply.
+            if !confirmedHere || macIsAsking {
+                state = .pairing(code: keys.pairingCode, macName: keys.peerName, confirmedHere: confirmedHere, approvedByMac: approvedByMac)
+            }
             return
         }
         guard case .connected = state else {
