@@ -22,7 +22,7 @@ struct MacHealthChip: View {
         guard model.macName != nil else { return "Not connected" }
         var parts = ["\(model.macFPS) fps"]
         if let rtt = model.roundTripMillis { parts.append(String(format: "%.0f ms", rtt)) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: "   ")
     }
 }
 
@@ -37,8 +37,8 @@ struct CameraHealthChip: View {
 
     private var title: String {
         switch model.cameraState {
-        case .live: "\(model.cameraName ?? "Camera") · \(model.cameraFPS) fps"
-        case .waiting: "\(model.cameraName ?? "Camera") · waiting"
+        case .live: "\(model.cameraFPS) fps"
+        case .waiting: "Starting"
         case let .unavailable(reason): reason
         }
     }
