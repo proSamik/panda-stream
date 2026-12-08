@@ -7,6 +7,7 @@
 
 @preconcurrency import AVFoundation
 import CoreGraphics
+import CoreMedia
 import StudioProtocol
 import Testing
 @testable import StudioSender
@@ -105,5 +106,20 @@ struct DeviceCatalogTests {
         let image = try #require(context.makeImage())
         let jpeg = try #require(SourceCatalog.jpeg(image, maxBytes: SourceThumbnail.maxBytes))
         #expect(jpeg.count <= SourceThumbnail.maxBytes)
+    }
+}
+
+/// Setting an unsupported frame duration makes AVFoundation throw an uncatchable exception (it crashed
+/// with the OBS Virtual Camera), so the camera is only capped when its format supports the rate.
+struct CameraFrameRateTests {
+    @Test func capsOnlyWhenARangeContainsTheRate() {
+        #expect(CameraCapture.supportedFrameDuration(fps: 30, ranges: [(min: 1, max: 60)]) == CMTime(value: 1, timescale: 30))
+        #expect(CameraCapture.supportedFrameDuration(fps: 30, ranges: [(min: 30, max: 30)]) == CMTime(value: 1, timescale: 30))
+    }
+
+    @Test func leavesFixedOrOtherRatesAlone() {
+        #expect(CameraCapture.supportedFrameDuration(fps: 30, ranges: [(min: 60, max: 60)]) == nil)        // fixed 60 fps virtual camera
+        #expect(CameraCapture.supportedFrameDuration(fps: 30, ranges: [(min: 29.97, max: 29.97)]) == nil)
+        #expect(CameraCapture.supportedFrameDuration(fps: 30, ranges: []) == nil)
     }
 }
