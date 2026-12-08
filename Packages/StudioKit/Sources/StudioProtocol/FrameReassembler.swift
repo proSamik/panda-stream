@@ -2,12 +2,14 @@
 //  FrameReassembler.swift
 //  StudioProtocol
 //
-//  Rebuilds frames from datagrams with "newest frame wins" semantics:
-//  - at most `maxFramesInFlight` partial frames; the oldest is evicted,
+//  Rebuilds frames from datagrams with "newest frame wins" semantics, independently
+//  for every video stream (Mac screen, Mac camera):
+//  - at most `maxFramesInFlight` partial frames per stream; the oldest is evicted,
 //  - a frame still incomplete 2 frame-intervals after its first fragment is dropped,
 //  - stale, duplicate and replayed datagrams are ignored,
-//  - after any video loss, non-key frames are discarded until a keyframe arrives
-//    and the caller is told to request one.
+//  - after any loss on a stream, its non-key frames are discarded until a keyframe
+//    arrives and the caller is told to request one for that stream.
+//  Audio packets are single-fragment and delivered immediately.
 //
 //  Not thread-safe by design: own it from one serial queue.
 //
@@ -32,8 +34,8 @@ public struct ReassembledFrame: Sendable, Equatable {
 
 public enum ReassemblerEvent: Sendable, Equatable {
     case frame(ReassembledFrame)
-    /// Video was lost; ask the sender for a keyframe.
-    case keyframeNeeded
+    /// Video on this stream was lost; ask the sender for a keyframe.
+    case keyframeNeeded(MediaKind)
 }
 
 public struct ReassemblerStats: Sendable, Equatable {
@@ -50,7 +52,12 @@ public struct ReassemblerStats: Sendable, Equatable {
 }
 
 public struct FrameReassembler: Sendable {
-    private struct Partial {
+    private struct Key: Hashable, Sendable {
+        let kind: MediaKind
+        let seq: UInt32
+    }
+
+    private struct Partial: Sendable {
         let header: MediaPacketHeader
         let firstArrivalMicros: UInt64
         var fragments: [Data?]
@@ -60,12 +67,11 @@ public struct FrameReassembler: Sendable {
 
     private let cipher: any MediaPayloadCipher
     private let frameTimeoutMicros: UInt64
-    private var partials: [UInt32: Partial] = [:]
+    private var partials: [Key: Partial] = [:]
     private var lastDelivered: [MediaKind: UInt32] = [:]
-    private var awaitingKeyframe = true
+    /// Video streams waiting for a keyframe. Every stream starts out waiting.
+    private var healthy: Set<MediaKind> = []
     public private(set) var stats = ReassemblerStats()
-    /// True until the first keyframe after a loss (or after start-up) is delivered.
-    public var isAwaitingKeyframe: Bool { awaitingKeyframe }
 
     /// - Parameters:
     ///   - cipher: opens each payload; forged datagrams are rejected.
@@ -75,6 +81,9 @@ public struct FrameReassembler: Sendable {
         self.frameTimeoutMicros = UInt64(max(frameInterval, 1.0 / 240.0) * 2 * 1_000_000)
     }
 
+    /// True until the first keyframe after a loss (or after start-up) is delivered on `kind`.
+    public func isAwaitingKeyframe(_ kind: MediaKind) -> Bool { !healthy.contains(kind) }
+
     public mutating func resetStats() { stats = ReassemblerStats() }
 
     /// Feeds one datagram. Returns completed frames and loss notifications.
@@ -83,17 +92,17 @@ public struct FrameReassembler: Sendable {
         var events = expire(nowMicros: nowMicros)
 
         guard let (header, sealed) = try? MediaPacketHeader.parse(datagram: datagram),
-              header.kind != .bind,
+              header.kind.isVideo || header.kind.isAudio,
               !isStale(header),
               let payload = try? cipher.open(sealed, header: header) else {
             stats.rejectedDatagrams += 1
             return events
         }
 
-        if header.kind == .audio {
+        if header.kind.isAudio {
             guard header.fragCount == 1 else { stats.rejectedDatagrams += 1; return events }
-            lastDelivered[.audio] = header.frameSeq
-            events.append(.frame(ReassembledFrame(kind: .audio, frameSeq: header.frameSeq, flags: header.flags,
+            lastDelivered[header.kind] = header.frameSeq
+            events.append(.frame(ReassembledFrame(kind: header.kind, frameSeq: header.frameSeq, flags: header.flags,
                                                   ptsMicros: header.ptsMicros, payload: payload)))
             return events
         }
@@ -107,7 +116,9 @@ public struct FrameReassembler: Sendable {
         let expired = partials.filter { nowMicros &- $0.value.firstArrivalMicros > frameTimeoutMicros }.keys
         guard !expired.isEmpty else { return [] }
         expired.forEach { partials[$0] = nil }
-        return markLoss(frames: expired.count)
+        return Set(expired.map(\.kind)).flatMap { kind in
+            markLoss(kind, frames: expired.filter { $0.kind == kind }.count)
+        }
     }
 
     // MARK: - Private
@@ -123,9 +134,11 @@ public struct FrameReassembler: Sendable {
     }
 
     private mutating func insertVideo(header: MediaPacketHeader, payload: Data, nowMicros: UInt64) -> [ReassemblerEvent] {
+        let kind = header.kind
+        let key = Key(kind: kind, seq: header.frameSeq)
         var events: [ReassemblerEvent] = []
         var partial: Partial
-        if let existing = partials[header.frameSeq] {
+        if let existing = partials[key] {
             // Every fragment of a frame must agree on the frame-level fields.
             guard existing.header.fragCount == header.fragCount, existing.header.flags == header.flags,
                   existing.header.ptsMicros == header.ptsMicros else {
@@ -134,10 +147,11 @@ public struct FrameReassembler: Sendable {
             }
             partial = existing
         } else {
-            if partials.count >= ProtocolConstants.maxFramesInFlight,
-               let oldest = partials.keys.min(by: { Self.isNewer($1, than: $0) }) {
+            let inFlight = partials.keys.filter { $0.kind == kind }
+            if inFlight.count >= ProtocolConstants.maxFramesInFlight,
+               let oldest = inFlight.min(by: { Self.isNewer($1.seq, than: $0.seq) }) {
                 partials[oldest] = nil
-                events += markLoss(frames: 1)
+                events += markLoss(kind, frames: 1)
             }
             partial = Partial(header: header, firstArrivalMicros: nowMicros,
                               fragments: Array(repeating: nil, count: Int(header.fragCount)))
@@ -149,46 +163,47 @@ public struct FrameReassembler: Sendable {
         partial.received += 1
 
         guard partial.isComplete else {
-            partials[header.frameSeq] = partial
+            partials[key] = partial
             return events
         }
-        partials[header.frameSeq] = nil
+        partials[key] = nil
         events += deliverVideo(partial)
         return events
     }
 
     private mutating func deliverVideo(_ partial: Partial) -> [ReassemblerEvent] {
         let header = partial.header
+        let kind = header.kind
         let isKey = header.flags.contains(.keyframe)
         var events: [ReassemblerEvent] = []
 
         // Frames that never arrived at all (a gap in sequence numbers) are loss too.
-        if let last = lastDelivered[.video], header.frameSeq &- last > 1, !isKey {
-            events += markLoss(frames: Int(min(header.frameSeq &- last &- 1, 1_000)))
+        if let last = lastDelivered[kind], header.frameSeq &- last > 1, !isKey {
+            events += markLoss(kind, frames: Int(min(header.frameSeq &- last &- 1, 1_000)))
         }
-        // Anything older than this frame can no longer be shown.
-        partials = partials.filter { Self.isNewer($0.key, than: header.frameSeq) }
-        lastDelivered[.video] = header.frameSeq
+        // Anything older than this frame on the same stream can no longer be shown.
+        partials = partials.filter { $0.key.kind != kind || Self.isNewer($0.key.seq, than: header.frameSeq) }
+        lastDelivered[kind] = header.frameSeq
 
-        if awaitingKeyframe && !isKey {
+        if !healthy.contains(kind) && !isKey {
             stats.droppedFrames += 1
-            return events + [.keyframeNeeded]
+            return events + [.keyframeNeeded(kind)]
         }
-        awaitingKeyframe = false
+        healthy.insert(kind)
         stats.deliveredFrames += 1
 
         var payload = Data(capacity: partial.fragments.reduce(0) { $0 + ($1?.count ?? 0) })
         partial.fragments.forEach { payload.append($0!) }
-        events.append(.frame(ReassembledFrame(kind: .video, frameSeq: header.frameSeq, flags: header.flags,
+        events.append(.frame(ReassembledFrame(kind: kind, frameSeq: header.frameSeq, flags: header.flags,
                                               ptsMicros: header.ptsMicros, payload: payload)))
         return events
     }
 
     /// Every loss reports `.keyframeNeeded`; callers rate-limit the actual request
     /// (see `isAwaitingKeyframe` to re-request if the keyframe itself is lost).
-    private mutating func markLoss(frames: Int) -> [ReassemblerEvent] {
+    private mutating func markLoss(_ kind: MediaKind, frames: Int) -> [ReassemblerEvent] {
         stats.droppedFrames += frames
-        awaitingKeyframe = true
-        return [.keyframeNeeded]
+        healthy.remove(kind)
+        return [.keyframeNeeded(kind)]
     }
 }
