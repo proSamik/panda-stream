@@ -46,12 +46,13 @@ final class StudioModel {
             Self.zoomPreference.save(zoom)
         }
     }
-    private static let zoomPreference = StoredPreference<ZoomSettings>(key: "zoomSettings.v1")
+    private static let zoomPreference = StoredPreference<ZoomSettings>(key: "zoomSettings.v2")
 
     /// Part of the Mac screen that is streamed (full screen by default).
+    /// Values are clamped where they are produced (the editor, loading) — never inside didSet,
+    /// which with @Observable would re-enter the setter forever.
     var screenCrop = ScreenCrop() {
         didSet {
-            screenCrop.rect = ScreenCrop.clamped(screenCrop.rect)
             Self.cropPreference.save(screenCrop)
             animator.reset()
         }
@@ -207,7 +208,7 @@ final class StudioModel {
         programView = MetalLayerView(device: compositor?.device)
         refreshKeyState()
         zoom = Self.zoomPreference.load() ?? zoom
-        screenCrop = Self.cropPreference.load() ?? screenCrop
+        if let saved = Self.cropPreference.load() { screenCrop = ScreenCrop(rect: ScreenCrop.clamped(saved.rect)) }
         cameraChoice = Self.cameraPreference.load()
         micChoice = Self.micPreference.load() ?? micChoice
         macSystemAudio = Self.systemAudioPreference.load() ?? true
@@ -251,14 +252,22 @@ final class StudioModel {
 
     func movableLayer(at point: CGPoint) -> Layer.ID? { programScene.movableLayer(at: point) }
 
-    func layerDestination(_ id: Layer.ID) -> NormalizedRect? {
-        programScene.layers.first { $0.id == id }?.destination
+    func layer(_ id: Layer.ID) -> Layer? {
+        programScene.layers.first { $0.id == id }
     }
+
+    func layerDestination(_ id: Layer.ID) -> NormalizedRect? { layer(id)?.destination }
 
     /// Live while dragging; `saveScenes()` when the drag ends.
     func moveLayer(_ id: Layer.ID, to origin: CGPoint) {
         guard let index = scenes.firstIndex(where: { $0.id == programSceneID }) else { return }
         scenes[index].move(id, to: origin)
+    }
+
+    /// Resize (corner handles) or crop (pan / pinch) a layer of the scene on air, live.
+    func updateLayer(_ id: Layer.ID, _ change: (inout Layer) -> Void) {
+        guard let index = scenes.firstIndex(where: { $0.id == programSceneID }) else { return }
+        scenes[index].update(id, change)
     }
 
     // MARK: Custom Be Right Back image
