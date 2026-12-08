@@ -48,6 +48,16 @@ final class StudioModel {
     }
     private static let zoomPreference = StoredPreference<ZoomSettings>(key: "zoomSettings.v1")
 
+    /// Part of the Mac screen that is streamed (full screen by default).
+    var screenCrop = ScreenCrop() {
+        didSet {
+            screenCrop.rect = ScreenCrop.clamped(screenCrop.rect)
+            Self.cropPreference.save(screenCrop)
+            animator.reset()
+        }
+    }
+    private static let cropPreference = StoredPreference<ScreenCrop>(key: "screenCrop.v1")
+
     // MARK: Camera & microphone choice (Mac or iPad)
     /// `nil` until the Mac's devices are known: then the MacBook camera becomes the default.
     private(set) var cameraChoice: DeviceChoice?
@@ -195,6 +205,7 @@ final class StudioModel {
         programView = MetalLayerView(device: compositor?.device)
         refreshKeyState()
         zoom = Self.zoomPreference.load() ?? zoom
+        screenCrop = Self.cropPreference.load() ?? screenCrop
         cameraChoice = Self.cameraPreference.load()
         micChoice = Self.micPreference.load() ?? micChoice
         macSystemAudio = Self.systemAudioPreference.load() ?? true
@@ -226,7 +237,59 @@ final class StudioModel {
 
     func resetScenes() {
         scenes = StudioScene.builtIn
+        saveScenes()
+    }
+
+    func saveScenes() {
+        guard !isUITesting else { return }
         try? SceneStore.standard.save(scenes)
+    }
+
+    // MARK: Dragging layers on the Stream Preview
+
+    func movableLayer(at point: CGPoint) -> Layer.ID? { programScene.movableLayer(at: point) }
+
+    func layerDestination(_ id: Layer.ID) -> NormalizedRect? {
+        programScene.layers.first { $0.id == id }?.destination
+    }
+
+    /// Live while dragging; `saveScenes()` when the drag ends.
+    func moveLayer(_ id: Layer.ID, to origin: CGPoint) {
+        guard let index = scenes.firstIndex(where: { $0.id == programSceneID }) else { return }
+        scenes[index].move(id, to: origin)
+    }
+
+    // MARK: Custom Be Right Back image
+
+    var beRightBackImage: String? { beRightBackContent?.imageFile }
+
+    /// Stores the picture (downscaled to 1920 px, JPEG) and shows it on the Be Right Back scene.
+    func setBeRightBackImage(_ data: Data) throws {
+        guard let jpeg = ImageResizer.jpeg(from: data, maxPixelSize: 1_920) else { throw StudioError.unreadableImage }
+        let store = SceneStore.standard
+        try FileManager.default.createDirectory(at: store.imagesDirectory, withIntermediateDirectories: true)
+        let name = "brb-\(UUID().uuidString).jpg"
+        try jpeg.write(to: store.imagesDirectory.appending(path: name), options: .atomic)
+        replaceBeRightBackImage(with: name)
+    }
+
+    func removeBeRightBackImage() { replaceBeRightBackImage(with: nil) }
+
+    private var beRightBackContent: StaticContent? {
+        guard let scene = scenes.first(where: { $0.id == StudioScene.beRightBack.id }),
+              case let .content(content) = scene.layers.first?.source else { return nil }
+        return content
+    }
+
+    private func replaceBeRightBackImage(with name: String?) {
+        guard let sceneIndex = scenes.firstIndex(where: { $0.id == StudioScene.beRightBack.id }),
+              case var .content(content) = scenes[sceneIndex].layers.first?.source else { return }
+        if let old = content.imageFile {   // the previous picture is no longer needed
+            try? FileManager.default.removeItem(at: SceneStore.standard.imagesDirectory.appending(path: old))
+        }
+        content.imageFile = name
+        scenes[sceneIndex].layers[0].source = .content(content)
+        saveScenes()
     }
 
     private func scene(_ id: String) -> StudioScene {
@@ -320,10 +383,22 @@ final class StudioModel {
         }
     }
 
+    /// Mac input events arrive in full-screen coordinates; the animator works inside the crop.
+    private func enqueue(_ update: CursorUpdate) {
+        let inside = screenCrop.toCropped(update.position)
+        animator.enqueue(CursorUpdate(position: inside ?? update.position, ptsMicros: update.ptsMicros,
+                                      visible: update.visible && inside != nil))
+    }
+
+    private func enqueue(_ click: ClickEvent) {
+        guard let inside = screenCrop.toCropped(click.position) else { return }   // clicks outside the crop are ignored
+        animator.enqueue(ClickEvent(position: inside, button: click.button, ptsMicros: click.ptsMicros))
+    }
+
     private func handle(_ message: ControlMessage) {
         switch message {
-        case let .cursor(update): animator.enqueue(update)
-        case let .click(click): animator.enqueue(click)
+        case let .cursor(update): enqueue(update)
+        case let .click(click): enqueue(click)
         case let .cursorImage(image): loadCursor(image)
         case let .sources(list): macSources = list
         case let .devices(list): devicesArrived(list)
@@ -466,7 +541,9 @@ final class StudioModel {
         lastTick = now
 
         let macFrame = mac?.latestFrame()
-        let crop = animator.advance(displayedPTS: macFrame?.ptsMicros ?? HostClock.nowMicros(), dt: dt)
+        // Zoom works inside the screen crop; the compositor samples the full-screen rect.
+        let zoom = animator.advance(displayedPTS: macFrame?.ptsMicros ?? HostClock.nowMicros(), dt: dt)
+        let crop = screenCrop.toFull(zoom)
         let overlay = makeOverlay(crop: crop, macFrame: macFrame)
         let cameraIsMac = cameraChoice?.isMac == true
         let cameraIsOff = cameraChoice == .off
@@ -516,7 +593,7 @@ final class StudioModel {
     }
 
     private func makeOverlay(crop: NormalizedRect, macFrame: SourceFrame?) -> MacOverlay {
-        var overlay = MacOverlay(crop: crop, cursor: animator.cursor, cursorTexture: cursorTexture)
+        var overlay = MacOverlay(crop: crop, cursor: animator.cursor.map(screenCrop.toFull), cursorTexture: cursorTexture)
         if let image = cursorImage, let macFrame, case let .connected(_, info) = macState, info.display.width > 0 {
             // Cursor points → captured pixels, then the brief's 1.5× sprite scale.
             let pointsWide = Double(info.display.width) / max(info.display.scale, 1)
@@ -527,9 +604,9 @@ final class StudioModel {
         }
         let now = macFrame?.ptsMicros ?? 0
         overlay.pulses = animator.pulses.map { pulse in
-            (pulse.position, min(1, Double(now &- pulse.startMicros) / Double(ZoomAnimator.pulseDuration)))
+            (screenCrop.toFull(pulse.position), min(1, Double(now &- pulse.startMicros) / Double(ZoomAnimator.pulseDuration)))
         }
-        overlay.magnifierCenter = animator.magnifierCenter
+        overlay.magnifierCenter = animator.magnifierCenter.map(screenCrop.toFull)
         overlay.magnifier = zoom.magnifier
         if isMacPrivate { overlay.cursor = nil; overlay.pulses = []; overlay.magnifierCenter = nil }
         return overlay
@@ -580,6 +657,11 @@ final class StudioModel {
         levels = audio.levels
         publishStats = publisher.stats
     }
+}
+
+enum StudioError: LocalizedError {
+    case unreadableImage
+    var errorDescription: String? { "That picture couldn’t be read. Try a JPEG, PNG or HEIC photo." }
 }
 
 enum StreamKeyError: LocalizedError {
