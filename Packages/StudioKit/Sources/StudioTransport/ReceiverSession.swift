@@ -33,7 +33,9 @@ public final class ReceiverSession: @unchecked Sendable {
     private var reassembler: FrameReassembler?
     private var timer: DispatchSourceTimer?
     private var clock = ClockOffsetEstimator()
-    private var lastKeyframeRequest: UInt64 = 0
+    private var lastKeyframeRequest: [MediaKind: UInt64] = [:]
+    /// When each stream last delivered a datagram — keyframes are only re-requested for live streams.
+    private var lastSeen: [MediaKind: UInt64] = [:]
     private var lastMediaArrival: UInt64 = 0
     private var interArrivalJitter: Double = 0
     private var sessionInfo: SessionInfo?
@@ -60,6 +62,7 @@ public final class ReceiverSession: @unchecked Sendable {
     public var decodeMillis: Double = 0
 
     static let keyframeRequestInterval: UInt64 = 250_000
+    static let streamSilenceTimeout: UInt64 = 2_000_000
     static let bindInterval: TimeInterval = 1
 
     public init(identity: DeviceIdentity, trust: TrustStore, deviceName: String, endpoint: NWEndpoint) {
@@ -185,7 +188,7 @@ public final class ReceiverSession: @unchecked Sendable {
         receiveMedia(on: connection)
         sendBind()
         startTimer()
-        control.send(.requestKeyframe)
+        control.send(.requestKeyframe(.video))
     }
 
     private func sendBind() {
@@ -213,16 +216,20 @@ public final class ReceiverSession: @unchecked Sendable {
     private func handle(_ events: [ReassemblerEvent], now: UInt64) {
         for event in events {
             switch event {
-            case let .frame(frame): onFrame?(frame)
-            case .keyframeNeeded: requestKeyframe(now: now)
+            case let .frame(frame):
+                lastSeen[frame.kind] = now
+                onFrame?(frame)
+            case let .keyframeNeeded(kind):
+                lastSeen[kind] = now
+                requestKeyframe(kind, now: now)
             }
         }
     }
 
-    private func requestKeyframe(now: UInt64) {
-        guard now &- lastKeyframeRequest > Self.keyframeRequestInterval else { return }
-        lastKeyframeRequest = now
-        control.send(.requestKeyframe)
+    private func requestKeyframe(_ kind: MediaKind, now: UInt64) {
+        guard now &- lastKeyframeRequest[kind, default: 0] > Self.keyframeRequestInterval else { return }
+        lastKeyframeRequest[kind] = now
+        control.send(.requestKeyframe(kind))
     }
 
     /// RFC 3550-style smoothed inter-arrival jitter, milliseconds.
@@ -254,6 +261,9 @@ public final class ReceiverSession: @unchecked Sendable {
         reassembler.resetStats()
         self.reassembler = reassembler
         handle(expired, now: now)
-        if reassembler.isAwaitingKeyframe { requestKeyframe(now: now) }
+        for kind in MediaKind.allCases where kind.isVideo && reassembler.isAwaitingKeyframe(kind) {
+            // A stream that was switched off stops asking after 2 s of silence.
+            if let seen = lastSeen[kind], now &- seen < Self.streamSilenceTimeout { requestKeyframe(kind, now: now) }
+        }
     }
 }
