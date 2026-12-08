@@ -62,12 +62,12 @@ final class StudioDeskUITests: XCTestCase {
         let follow = app.descendants(matching: .any)["followToggle"]
         XCTAssertTrue(follow.waitForExistence(timeout: 10))
         follow.tap()
-        app.buttons["openMacPanel"].tap()
+        app.buttons["openSettings"].tap()                                        // Mac options live in Settings
         XCTAssertTrue(app.switches["followEnabled"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.switches["followEnabled"].value as? String, "1")      // toggled from the top bar
         app.buttons["Magnifier"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Magnification"].waitForExistence(timeout: 5))
-        app.buttons["doneMac"].tap()
+        app.buttons["doneSettings"].tap()
     }
 
     @MainActor
@@ -89,6 +89,14 @@ final class StudioDeskUITests: XCTestCase {
         XCTAssertEqual(app.switches["macSystemAudioToggle"].value as? String, "1")      // on by default
     }
 
+    @MainActor
+    private func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     /// Closes a floating picker with Done and waits until it is gone (a new popover can't open mid-animation).
     @MainActor
     private func dismissPopover(showing element: XCUIElement) {
@@ -105,6 +113,12 @@ final class StudioDeskUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["chatPanel"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["chatEmpty"].exists)
         XCTAssertTrue(app.buttons["chatConnect"].exists)
+        // Keep screenshots of the docked chat in both orientations for layout review.
+        attachScreenshot("Chat landscape")
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.descendants(matching: .any)["chatPanel"].waitForExistence(timeout: 5))
+        attachScreenshot("Chat portrait")
+        XCUIDevice.shared.orientation = .landscapeLeft
         toggle.tap()
         XCTAssertTrue(app.descendants(matching: .any)["chatPanel"].waitForNonExistence(timeout: 5))
     }
@@ -140,12 +154,26 @@ final class StudioDeskUITests: XCTestCase {
     }
 
     @MainActor
-    func testMacPanelSearchesAndShowsZoomSettings() throws {
+    func testSettingsHoldsMacOptionsAndStreamKeyHelp() throws {
         launchApp()
-        app.buttons["openMacPanel"].tap()
+        XCTAssertFalse(app.buttons["openMacPanel"].exists)                      // one Settings button now
+        app.buttons["openSettings"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["searchingForMacs"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.switches["zoomEnabled"].exists)
-        app.buttons["doneMac"].tap()
+        let help = app.buttons["streamKeyHelp"]
+        for _ in 0 ..< 6 where !help.isHittable { app.swipeUp() }
+        help.tap()
+        XCTAssertTrue(app.staticTexts["Where do I find my stream key?"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSourceMonitorsShowChangeButtons() throws {
+        launchApp()
+        XCTAssertTrue(app.buttons["macChange"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["cameraChange"].exists)
+        XCTAssertTrue(app.staticTexts["STREAM PREVIEW"].exists)
+        app.buttons["cameraChange"].tap()
+        XCTAssertTrue(app.buttons["Automatic"].waitForExistence(timeout: 5))
     }
 
     @MainActor
