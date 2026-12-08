@@ -2,11 +2,11 @@
 //  AudioMixer.swift
 //  StudioDesk
 //
-//  AVAudioEngine mix of the USB/iPad microphone and the Mac's system audio:
-//    mic ─▶ delay ─▶ gain ─┐
-//                          ├─▶ program ─▶ (tap → publisher) ─▶ main mixer (muted: no feedback)
-//    mac ─▶ delay ─▶ gain ─┘
-//  Per-input gain, mute, level meters and a ±200 ms lip-sync offset.
+//  AVAudioEngine mix of every audio input:
+//    iPad mic   ─▶ delay ─▶ gain ─┐
+//    Mac mic    ─▶ delay ─▶ gain ─┼─▶ program ─▶ (tap → publisher) ─▶ main mixer (muted: no feedback)
+//    Mac system ─▶ delay ─▶ gain ─┘
+//  Per-input gain, mute, level meters and a ±200 ms lip-sync offset (Mac vs. iPad sources).
 //
 
 @preconcurrency import AVFoundation
@@ -37,9 +37,31 @@ nonisolated enum AudioSync {
 }
 
 nonisolated final class AudioMixer: @unchecked Sendable {
+    enum Input: CaseIterable, Sendable {
+        case iPadMic, macMic, macSystem
+    }
+
     struct Levels: Equatable, Sendable {
-        var mic: Float = 0
-        var mac: Float = 0
+        var iPadMic: Float = 0
+        var macMic: Float = 0
+        var macSystem: Float = 0
+
+        subscript(input: Input) -> Float {
+            get {
+                switch input {
+                case .iPadMic: iPadMic
+                case .macMic: macMic
+                case .macSystem: macSystem
+                }
+            }
+            set {
+                switch input {
+                case .iPadMic: iPadMic = newValue
+                case .macMic: macMic = newValue
+                case .macSystem: macSystem = newValue
+                }
+            }
+        }
     }
 
     /// One input strip: delay (lip-sync) → gain. Shared by both inputs.
@@ -56,9 +78,9 @@ nonisolated final class AudioMixer: @unchecked Sendable {
     }
 
     private let engine = AVAudioEngine()
-    private let macPlayer = AVAudioPlayerNode()
-    private let mic = Channel()
-    private let mac = Channel()
+    private let macSystemPlayer = AVAudioPlayerNode()
+    private let macMicPlayer = AVAudioPlayerNode()
+    private let channels: [Input: Channel] = Dictionary(uniqueKeysWithValues: Input.allCases.map { ($0, Channel()) })
     private let program = AVAudioMixerNode()
     private let lock = NSLock()
     private var storedLevels = Levels()
@@ -80,12 +102,14 @@ nonisolated final class AudioMixer: @unchecked Sendable {
         }
         try session.setActive(true)
 
-        [macPlayer, program, mic.delay, mic.gain, mac.delay, mac.gain].forEach(engine.attach)
+        [macSystemPlayer, macMicPlayer, program].forEach(engine.attach)
+        channels.values.forEach { engine.attach($0.delay); engine.attach($0.gain) }
         let micFormat = engine.inputNode.outputFormat(forBus: 0)
         if micFormat.sampleRate > 0 {
-            connect(engine.inputNode, through: mic, format: micFormat) { $0.mic = $1 }
+            connect(engine.inputNode, as: .iPadMic, format: micFormat)
         }
-        connect(macPlayer, through: mac, format: AACFormat.pcm) { $0.mac = $1 }
+        connect(macMicPlayer, as: .macMic, format: AACFormat.pcm)
+        connect(macSystemPlayer, as: .macSystem, format: AACFormat.pcm)
         engine.connect(program, to: engine.mainMixerNode, format: AACFormat.pcm)
         engine.mainMixerNode.outputVolume = 0
 
@@ -93,43 +117,48 @@ nonisolated final class AudioMixer: @unchecked Sendable {
             self?.onProgramAudio?(buffer, time)
         }
         try engine.start()
-        macPlayer.play()
+        macSystemPlayer.play()
+        macMicPlayer.play()
         isRunning = true
     }
 
     func stop() {
         guard isRunning else { return }
-        [program, mic.gain, mac.gain].forEach { $0.removeTap(onBus: 0) }
+        program.removeTap(onBus: 0)
+        channels.values.forEach { $0.gain.removeTap(onBus: 0) }
         engine.stop()
         isRunning = false
     }
 
-    func setMic(gain: Float, muted: Bool) { mic.gain.outputVolume = AudioSync.volume(gain: gain, muted: muted) }
-    func setMac(gain: Float, muted: Bool) { mac.gain.outputVolume = AudioSync.volume(gain: gain, muted: muted) }
-
-    func setSyncOffset(millis: Double) {
-        let delays = AudioSync.delays(offsetMillis: millis)
-        mic.delay.delayTime = delays.mic
-        mac.delay.delayTime = delays.mac
+    func setVolume(_ input: Input, gain: Float, muted: Bool) {
+        channels[input]?.gain.outputVolume = AudioSync.volume(gain: gain, muted: muted)
     }
 
-    /// Decoded Mac system audio, played as it arrives.
-    func schedule(mac buffer: AVAudioPCMBuffer) {
+    /// Positive offsets delay everything that comes from the Mac; negative ones delay the iPad mic.
+    func setSyncOffset(millis: Double) {
+        let delays = AudioSync.delays(offsetMillis: millis)
+        channels[.iPadMic]?.delay.delayTime = delays.mic
+        channels[.macMic]?.delay.delayTime = delays.mac
+        channels[.macSystem]?.delay.delayTime = delays.mac
+    }
+
+    /// Decoded Mac audio (system audio or microphone), played as it arrives.
+    func schedule(_ buffer: AVAudioPCMBuffer, on input: Input) {
         guard isRunning else { return }
-        macPlayer.scheduleBuffer(buffer)
+        (input == .macMic ? macMicPlayer : macSystemPlayer).scheduleBuffer(buffer)
     }
 
     // MARK: - Private
 
-    private func connect(_ source: AVAudioNode, through channel: Channel, format: AVAudioFormat,
-                         meter: @escaping @Sendable (inout Levels, Float) -> Void) {
+    private func connect(_ source: AVAudioNode, as input: Input, format: AVAudioFormat) {
+        guard let channel = channels[input] else { return }
         engine.connect(source, to: channel.delay, format: format)
         engine.connect(channel.delay, to: channel.gain, format: format)
         engine.connect(channel.gain, to: program, format: format)
         channel.gain.installTap(onBus: 0, bufferSize: 2_048, format: nil) { [weak self] buffer, _ in
             guard let self else { return }
             let level = AudioSync.level(of: buffer)
-            lock.withLock { meter(&storedLevels, level) }
+            lock.withLock { storedLevels[input] = level }
         }
     }
 }
