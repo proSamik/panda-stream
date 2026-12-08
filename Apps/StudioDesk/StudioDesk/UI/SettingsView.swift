@@ -19,6 +19,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var model = model
+        let brbPickerTitle = model.beRightBackImage == nil ? "Choose a Be Right Back picture…" : "Change the Be Right Back picture…"
         NavigationStack {
             Form {
                 MacSettingsSections()
@@ -76,8 +77,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("Crossfade (300 ms)", isOn: $model.crossfades)
                     PhotosPicker(selection: $brbPhoto, matching: .images) {
-                        Label(model.beRightBackImage == nil ? "Choose a Be Right Back picture…" : "Change the Be Right Back picture…",
-                              systemImage: "photo")
+                        Label(brbPickerTitle, systemImage: "photo")
                     }
                     .accessibilityIdentifier("brbPicker")
                     if model.beRightBackImage != nil {
