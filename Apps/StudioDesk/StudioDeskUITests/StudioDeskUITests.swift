@@ -97,6 +97,19 @@ final class StudioDeskUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatPanelShowsBothPlatforms() throws {
+        launchApp()
+        let toggle = app.descendants(matching: .any)["chatToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        toggle.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chatPanel"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["chatEmpty"].exists)
+        XCTAssertTrue(app.buttons["chatConnect"].exists)
+        toggle.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chatPanel"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     func testGoLiveNeedsStreamKey() throws {
         launchApp()
         let goLive = app.buttons["goLive"]
