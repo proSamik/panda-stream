@@ -8,8 +8,10 @@
 
 import CoreGraphics
 import Foundation
+import ImageIO
 @preconcurrency import ScreenCaptureKit
 import StudioProtocol
+import UniformTypeIdentifiers
 
 /// Everything the capture engine and input monitor need to know about one source.
 nonisolated struct CaptureSource: @unchecked Sendable {
@@ -26,6 +28,9 @@ nonisolated struct CaptureSource: @unchecked Sendable {
 nonisolated enum SourceCatalog {
     static let maxWindows = 100
     static let maxApps = 100
+    /// Thumbnails for every display and the first windows (each ≤ 24 KB JPEG, ~320 px wide).
+    static let maxWindowThumbnails = 24
+    static let thumbnailWidth = 320
 
     static func content() async throws -> SCShareableContent {
         try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
@@ -48,6 +53,57 @@ nonisolated enum SourceCatalog {
             .prefix(maxApps)
             .map { AppSource(bundleID: $0.bundleIdentifier, name: String($0.applicationName.prefix(80))) }
         return SourceList(displays: displays, windows: Array(windows), apps: Array(apps))
+    }
+
+    /// `list(from:)` plus small previews, captured in parallel. Thumbnails are best effort:
+    /// a source that can't be captured is still listed, just without a picture.
+    static func listWithThumbnails(from content: SCShareableContent) async -> SourceList {
+        var list = list(from: content)
+        let displayFilters = content.displays.map { ($0.displayID, SCContentFilter(display: $0, excludingWindows: [])) }
+        let windowFilters = list.windows.prefix(maxWindowThumbnails).compactMap { source -> (UInt32, SCContentFilter)? in
+            content.windows.first { $0.windowID == source.id }.map { (source.id, SCContentFilter(desktopIndependentWindow: $0)) }
+        }
+        async let displayShots = thumbnails(displayFilters)
+        async let windowShots = thumbnails(windowFilters)
+        let (displays, windows) = await (displayShots, windowShots)
+        for index in list.displays.indices { list.displays[index].thumbnail = displays[list.displays[index].id] }
+        for index in list.windows.indices { list.windows[index].thumbnail = windows[list.windows[index].id] }
+        return list
+    }
+
+    private static func thumbnails(_ filters: [(UInt32, SCContentFilter)]) async -> [UInt32: Data] {
+        await withTaskGroup(of: (UInt32, Data?).self) { group in
+            for (id, filter) in filters {
+                group.addTask { (id, await thumbnail(of: filter)) }
+            }
+            var result: [UInt32: Data] = [:]
+            for await (id, data) in group { result[id] = data }
+            return result
+        }
+    }
+
+    private static func thumbnail(of filter: SCContentFilter) async -> Data? {
+        let configuration = SCStreamConfiguration()
+        let aspect = filter.contentRect.height / max(filter.contentRect.width, 1)
+        configuration.width = thumbnailWidth
+        configuration.height = max(2, Int(CGFloat(thumbnailWidth) * aspect))
+        configuration.showsCursor = false
+        guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) else {
+            return nil
+        }
+        return jpeg(image, maxBytes: SourceThumbnail.maxBytes)
+    }
+
+    /// Smallest-acceptable JPEG under `maxBytes` (quality steps down until it fits).
+    static func jpeg(_ image: CGImage, maxBytes: Int) -> Data? {
+        for quality in [0.6, 0.45, 0.3, 0.2, 0.1] {
+            let data = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+            guard CGImageDestinationFinalize(destination) else { return nil }
+            if data.length <= maxBytes { return data as Data }
+        }
+        return nil
     }
 
     /// The main display, excluding StudioSender itself.
