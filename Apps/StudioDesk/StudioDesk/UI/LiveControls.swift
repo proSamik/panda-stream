@@ -11,15 +11,29 @@ struct LiveControls: View {
     @Environment(StudioModel.self) private var model
     @State private var confirmingStart = false
     @State private var confirmingEnd = false
+    /// Narrow windows stack the output status under the button.
+    var isCompact = false
 
     var body: some View {
+        // Narrow windows: status moves under the button instead of disappearing.
+        if isCompact {
+            VStack(alignment: .trailing, spacing: 4) {
+                controls
+                statusText.lineLimit(1)
+            }
+        } else {
+            controls
+        }
+    }
+
+    private var controls: some View {
         HStack(spacing: 14) {
             if let since = model.liveSince {
                 Text(since, style: .timer)
                     .font(.headline.monospacedDigit())
                     .accessibilityIdentifier("liveTimer")
             }
-            statusText
+            if !isCompact { statusText }
             if model.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
                 Label("Hot", systemImage: "thermometer.high").foregroundStyle(.red).font(.caption.weight(.bold))
             }
@@ -28,6 +42,7 @@ struct LiveControls: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(model.isLive ? .gray : .red)
+            .fixedSize()
             .disabled(!model.isLive && !model.canGoLive)
             .accessibilityIdentifier("goLive")
         }
