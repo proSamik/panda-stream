@@ -1,0 +1,103 @@
+//
+//  MacPanel.swift
+//  StudioDesk
+//
+//  Find and pair with a Mac, pick what it captures, privacy, quality and zoom.
+//
+
+import StudioProtocol
+import StudioTransport
+import SwiftUI
+
+struct MacPanel: View {
+    @Environment(StudioModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Form {
+            connectionSection
+            if model.macName != nil {
+                Section("Capture") {
+                    Picker("Source", selection: Binding<SourceSelection?>(get: { nil }, set: { if let s = $0 { model.select(s) } })) {
+                        Text("Choose…").tag(SourceSelection?.none)
+                        ForEach(model.macSources.displays) { d in
+                            Text("🖥 \(d.name)").tag(SourceSelection?.some(.display(id: d.id, excludedBundleIDs: [])))
+                        }
+                        ForEach(model.macSources.windows) { w in
+                            Text("\(w.appName) — \(w.title)").tag(SourceSelection?.some(.window(id: w.id)))
+                        }
+                    }
+                    Button("Refresh Sources", systemImage: "arrow.clockwise") { model.refreshSources() }
+                    Toggle("Privacy (black screen)", isOn: Binding(get: { model.isMacPrivate }, set: { model.setMacPrivacy($0) }))
+                        .accessibilityIdentifier("macPrivacy")
+                    Picker("Quality", selection: $model.quality) {
+                        ForEach(QualityPreset.allCases) { Text($0.title).tag($0) }
+                    }
+                    .onChange(of: model.quality) { model.applyQuality() }
+                }
+            }
+            Section("Auto-zoom") {
+                Toggle("Zoom on click", isOn: $model.zoom.isEnabled).accessibilityIdentifier("zoomEnabled")
+                LabeledContent("Zoom level") {
+                    Slider(value: $model.zoom.level, in: ZoomSettings.levelRange, step: 0.1)
+                    Text(String(format: "%.1f×", model.zoom.level)).monospacedDigit()
+                }
+                Toggle("Follow cursor", isOn: $model.zoom.followsCursor)
+            }
+        }
+    }
+
+    @ViewBuilder private var connectionSection: some View {
+        Section {
+            switch model.macState {
+            case let .pairing(code, macName, confirmedHere, approvedByMac):
+                PairingCard(code: code, macName: macName, confirmedHere: confirmedHere, approvedByMac: approvedByMac)
+            case let .connected(name, _):
+                Label("Connected to \(name)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Button("Disconnect", role: .destructive) { model.disconnectMac() }
+            case .connecting:
+                ProgressView("Connecting…")
+            case .disconnected, .none:
+                if model.macs.isEmpty {
+                    Label("Looking for Macs running StudioSender…", systemImage: "antenna.radiowaves.left.and.right")
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("searchingForMacs")
+                }
+                ForEach(model.macs) { mac in
+                    Button { model.connect(to: mac) } label: { Label(mac.name, systemImage: "macbook") }
+                }
+            }
+        } header: {
+            Text("Mac")
+        } footer: {
+            Text("The Mac's screen travels end-to-end encrypted over your local network only.")
+        }
+    }
+}
+
+private struct PairingCard: View {
+    @Environment(StudioModel.self) private var model
+    let code: String
+    let macName: String
+    let confirmedHere: Bool
+    let approvedByMac: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Pair with “\(macName)”").font(.headline)
+            Text("Check that your Mac shows the same code, then confirm on both devices.")
+                .font(.callout).foregroundStyle(.secondary)
+            Text(code).font(.system(size: 40, weight: .semibold, design: .monospaced))
+                .accessibilityIdentifier("pairingCode")
+            if confirmedHere {
+                Label(approvedByMac ? "Approved" : "Waiting for you to click Allow on the Mac…", systemImage: "hourglass")
+            } else {
+                HStack {
+                    Button("Codes Match") { model.confirmPairing() }.buttonStyle(.borderedProminent)
+                    Button("Cancel", role: .cancel) { model.disconnectMac() }
+                }
+            }
+        }
+        .padding(.vertical, 6)
+    }
+}
