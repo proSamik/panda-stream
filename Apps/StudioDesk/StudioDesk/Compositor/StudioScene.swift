@@ -64,13 +64,13 @@ extension StudioScene {
         Layer(source: .mac),
     ])
 
-    /// Brief: camera bottom-right, 22 % width, rounded.
+    /// Brief: camera bottom-right, 22 % width, rounded, no border.
     nonisolated static let screenWithCamera = StudioScene(id: "screen+camera", name: "Screen + Cam", symbol: "pip", layers: [
         Layer(source: .content(StaticContent(background: .studio))),
         Layer(source: .mac),
         // Camera and program are both 16:9, so 22 % width is also 22 % height.
         Layer(source: .camera, destination: NormalizedRect(x: 0.76, y: 0.745, width: 0.22, height: 0.22),
-              cornerRadius: 0.12, borderWidth: 0.004, keepsAspect: false),
+              cornerRadius: 0.12, keepsAspect: false),
     ])
 
     nonisolated static let cameraOnly = StudioScene(id: "camera", name: "Camera", symbol: "video", layers: [
