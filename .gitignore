@@ -1,0 +1,64 @@
+# ───────────── macOS ─────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# ───────────── Xcode ─────────────
+build/
+DerivedData/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+xcuserdata/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcarchive
+*.xcresult
+timeline.xctimeline
+playground.xcworkspace
+
+# ───────────── Swift Package Manager ─────────────
+.build/
+.swiftpm/
+Packages/*/.build/
+Packages/*/.swiftpm/
+Tools/*/.build/
+Tools/*/.swiftpm/
+# Package.resolved for the app projects IS committed (pins HaishinKit exactly).
+
+# ───────────── Signing & secrets (never commit) ─────────────
+# Your team ID / signing identity / bundle prefix live here, see Config/Signing.local.xcconfig.example
+Config/*.local.xcconfig
+*.local.xcconfig
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.p8
+*.cer
+*.certSigningRequest
+AuthKey_*.p8
+.env
+.env.*
+!.env.example
+# Stream keys are stored in the Keychain at runtime — never in files. Belt and braces:
+*streamkey*
+*stream_key*
+secrets.json
+credentials.json
+
+# ───────────── Tooling ─────────────
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output
+.idea/
+.vscode/
+*.swp
+*~
+.claude/settings.local.json
