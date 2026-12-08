@@ -7,6 +7,7 @@
 //
 
 import AppKit
+@preconcurrency import AVFoundation
 import Observation
 import os
 @preconcurrency import ScreenCaptureKit
@@ -61,6 +62,11 @@ final class SenderController {
     private var connectedName: String?
     private var iPadWantsStream = false
     private var isCapturing = false
+    // Mac camera/microphone chosen on the iPad (nil = off) and the system-audio switch.
+    private var cameraID: String?
+    private var microphoneID: String?
+    private var systemAudio = true
+    private var cameraCapture: CameraCapture?
     private var displayInfoBox: SourceInfoBox?
 
     /// - Parameter isUITesting: keeps secrets in memory and never opens the network
@@ -146,6 +152,9 @@ final class SenderController {
         case .clientDisconnected:
             connectedName = nil
             iPadWantsStream = false
+            cameraID = nil
+            microphoneID = nil
+            systemAudio = true
             Task { await syncCapture() }
             status = .waitingForIPad
         case .mediaPathReady:
@@ -177,8 +186,19 @@ final class SenderController {
             await syncCapture()
         case let .privacy(enabled):
             await setPrivacy(enabled)
-        case .requestKeyframe:
-            capture?.forceKeyframe()
+        case let .requestKeyframe(kind):
+            if kind == .cameraVideo { cameraCapture?.forceKeyframe() } else { capture?.forceKeyframe() }
+        case .listDevices:
+            endpoint?.send(.devices(DeviceCatalog.list()))
+        case let .setCamera(selection):
+            cameraID = selection.deviceID
+            await syncCameraCapture()
+        case let .setMicrophone(selection):
+            microphoneID = selection.deviceID
+            await syncCameraCapture()
+        case let .setSystemAudio(enabled):
+            systemAudio = enabled
+            await capture?.setSystemAudio(enabled)
         case let .stats(stats):
             lossPercent = stats.lossPercent
             if let next = abr.record(lossPercent: stats.lossPercent) {
@@ -193,7 +213,7 @@ final class SenderController {
     private func sendSources() async {
         guard ensurePermission() else { return }
         do {
-            endpoint?.send(.sources(SourceCatalog.list(from: try await SourceCatalog.content())))
+            endpoint?.send(.sources(await SourceCatalog.listWithThumbnails(from: try await SourceCatalog.content())))
         } catch {
             sendError(.captureFailed, error.localizedDescription)
         }
@@ -227,6 +247,7 @@ final class SenderController {
             if source == nil { await applySource() }
             guard let source else { return broadcastState() }
             let capture = capture ?? makeCapture()
+            await capture.setSystemAudio(systemAudio)
             do {
                 try await capture.start(source: source, config: config)
                 isCapturing = true
@@ -242,13 +263,39 @@ final class SenderController {
             isCapturing = false
             if let name = connectedName { status = .connected(name) }
         }
+        await syncCameraCapture()
         broadcastState()
+    }
+
+    /// Camera and mic run only while the iPad streams, nothing is paused and privacy is off.
+    private func syncCameraCapture() async {
+        let active = iPadWantsStream && !isPaused && !isPrivate && connectedName != nil
+        let camera = active ? cameraID : nil
+        let microphone = active ? microphoneID : nil
+        guard camera != nil || microphone != nil || cameraCapture != nil else { return }
+        if camera != nil, !(await AVCaptureDevice.requestAccess(for: .video)) {
+            return sendError(.permissionMissing, "Allow Camera for StudioSender in System Settings ▸ Privacy & Security.")
+        }
+        if microphone != nil, !(await AVCaptureDevice.requestAccess(for: .audio)) {
+            return sendError(.permissionMissing, "Allow Microphone for StudioSender in System Settings ▸ Privacy & Security.")
+        }
+        (cameraCapture ?? makeCameraCapture()).configure(cameraID: camera, microphoneID: microphone)
+    }
+
+    private func makeCameraCapture() -> CameraCapture {
+        let endpoint = endpoint
+        let capture = CameraCapture(output: .init(
+            video: { frame in endpoint?.sendMedia(frame.data, kind: .cameraVideo, flags: frame.flags, ptsMicros: frame.ptsMicros) },
+            audio: { packet, pts in endpoint?.sendMedia(packet, kind: .micAudio, ptsMicros: pts) }))
+        cameraCapture = capture
+        return capture
     }
 
     private func setPrivacy(_ enabled: Bool) async {
         isPrivate = enabled
         input?.sourceFrame = enabled ? nil : source?.frame
         try? await capture?.setPrivacy(enabled)
+        await syncCameraCapture()
         broadcastState()
     }
 
