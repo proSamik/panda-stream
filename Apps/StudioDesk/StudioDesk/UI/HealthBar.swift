@@ -5,6 +5,7 @@
 //  Source health chips and audio strips, placed under the monitor they describe.
 //
 
+import StudioProtocol
 import StudioTransport
 import SwiftUI
 
@@ -46,6 +47,7 @@ struct CameraHealthChip: View {
 /// Microphone and Mac audio: meter, mute and gain for each.
 struct AudioStrips: View {
     @Environment(StudioModel.self) private var model
+    @State private var showingPicker = false
 
     var body: some View {
         @Bindable var model = model
@@ -53,11 +55,21 @@ struct AudioStrips: View {
             HStack(spacing: 16) { strips($model) }
             VStack(alignment: .leading, spacing: 8) { strips($model) }
         }
+        .popover(isPresented: $showingPicker) { MicrophonePicker().environment(model) }
     }
 
     @ViewBuilder private func strips(_ model: Bindable<StudioModel>) -> some View {
-        AudioStrip(title: "Mic", level: self.model.levels.mic, gain: model.micGain, muted: model.micMuted)
-        AudioStrip(title: "Mac", level: self.model.levels.mac, gain: model.macGain, muted: model.macMuted)
+        AudioStrip(title: micTitle, level: self.model.micLevel, gain: model.micGain, muted: model.micMuted) { showingPicker = true }
+        AudioStrip(title: self.model.macSystemAudio ? "Mac audio" : "Mac audio off", level: self.model.levels.macSystem,
+                   gain: model.macGain, muted: model.macMuted) { showingPicker = true }
+    }
+
+    private var micTitle: String {
+        switch model.micChoice {
+        case let .mac(id): model.macDevices.microphones.first { $0.id == id }?.name ?? "Mac mic"
+        case .iPad: "iPad mic"
+        case .off: "Mic off"
+        }
     }
 }
 
@@ -80,6 +92,8 @@ private struct AudioStrip: View {
     let level: Float
     @Binding var gain: Float
     @Binding var muted: Bool
+    /// Opens the microphone / system-audio picker.
+    let choose: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -88,7 +102,14 @@ private struct AudioStrip: View {
             }
             .accessibilityLabel(muted ? "Unmute \(title)" : "Mute \(title)")
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.caption2.weight(.bold))
+                Button(action: choose) {
+                    HStack(spacing: 2) {
+                        Text(title).font(.caption2.weight(.bold)).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.caption2)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("audioPicker.\(title)")
                 ProgressView(value: Double(muted ? 0 : min(level * 4, 1)))
                     .tint(level > 0.22 ? .red : .green)
                     .frame(minWidth: 60, maxWidth: 120)
