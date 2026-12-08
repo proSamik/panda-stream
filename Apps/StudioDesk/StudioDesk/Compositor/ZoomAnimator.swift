@@ -3,10 +3,12 @@
 //  StudioDesk
 //
 //  Owns the Mac layer's crop rect and the cursor effects (modelled on Subclip Live):
-//  • Click zoom (Follow off): click → zoom to `level`× centred on the click, clamped to the
-//    source edges; while zoomed, pan with a dead zone (middle 60 %); 2.5 s idle → back to 1×.
-//  • Follow → Zoom: stay zoomed at `followLevel`× and glide after the cursor.
-//  • Follow → Magnifier: stay at 1× and show a lens that follows the cursor.
+//  One cursor effect — Zoom or Magnifier — used both on click and while following:
+//  • Click, Zoom: zoom to `level`× centred on the click, clamped to the source edges; pan with
+//    a dead zone (middle 60 %) while zoomed; 2.5 s idle → back to 1×.
+//  • Click, Magnifier: a lens appears at the click, follows the cursor, hides after 2.5 s idle.
+//  • Follow, Zoom: stay zoomed at `followLevel`× and glide after the cursor.
+//  • Follow, Magnifier: the lens is always on and follows the cursor.
 //  Every event is applied when the displayed Mac frame reaches the event's timestamp, so
 //  effects start on the exact frame where the click happened. Motion is a critically
 //  damped spring (~350 ms). Pure value type — unit tested.
@@ -34,12 +36,16 @@ nonisolated struct MagnifierSettings: Codable, Equatable, Sendable {
 }
 
 nonisolated struct ZoomSettings: Codable, Equatable, Sendable {
-    enum FollowMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    /// What the cursor does — on click and while following.
+    enum CursorEffect: String, Codable, CaseIterable, Identifiable, Sendable {
         case zoom, magnifier
         var id: String { rawValue }
     }
 
-    /// Click zoom (used while Follow is off).
+    /// Zoom or magnifier, for clicks and for Follow alike.
+    var effect: CursorEffect = .zoom
+
+    /// React to clicks (used while Follow is off).
     var isEnabled = true
     var level = 1.8
     var followsCursor = true
@@ -47,7 +53,6 @@ nonisolated struct ZoomSettings: Codable, Equatable, Sendable {
 
     /// Follow the cursor continuously.
     var isFollowing = false
-    var followMode: FollowMode = .zoom
     var followLevel = 1.5
     var magnifier = MagnifierSettings()
 
@@ -55,7 +60,7 @@ nonisolated struct ZoomSettings: Codable, Equatable, Sendable {
     static let levelRange = 1.2 ... 5.0
     static let followLevelRange = 1.2 ... 6.0
 
-    var showsMagnifier: Bool { isFollowing && followMode == .magnifier }
+
 }
 
 nonisolated struct ClickPulse: Equatable, Sendable {
@@ -90,6 +95,8 @@ nonisolated struct ZoomAnimator: Sendable {
     private var targetCenter = (x: 0.5, y: 0.5)
     private var targetScale = 1.0
     private var lastActivity: UInt64?
+    /// Mac timestamp of the frame being drawn (idle timing is measured in Mac time).
+    private var displayedPTS_: UInt64 = 0
 
     private(set) var cursor: NormalizedPoint?
     private(set) var pulses: [ClickPulse] = []
@@ -111,12 +118,10 @@ nonisolated struct ZoomAnimator: Sendable {
     ///   - dt: seconds since the previous call.
     mutating func advance(displayedPTS: UInt64, dt: Double) -> NormalizedRect {
         applyDueEvents(upTo: displayedPTS)
+        displayedPTS_ = displayedPTS
         if settings.isFollowing {
             applyFollow()
-        } else if !settings.isEnabled {
-            zoomOut()
-        } else if let last = lastActivity, displayedPTS > last,
-                  Double(displayedPTS - last) / 1_000_000 > settings.idleSeconds {
+        } else if !settings.isEnabled || settings.effect == .magnifier || isIdle {
             zoomOut()
         }
         step(dt: min(max(dt, 0), 0.1))
@@ -124,8 +129,18 @@ nonisolated struct ZoomAnimator: Sendable {
         return crop
     }
 
-    /// Where the magnifier lens should be, when Follow → Magnifier is on and the cursor is visible.
-    var magnifierCenter: NormalizedPoint? { settings.showsMagnifier ? cursor : nil }
+    /// Where the magnifier lens should be: always while following, and for 2.5 s after a click.
+    var magnifierCenter: NormalizedPoint? {
+        guard settings.effect == .magnifier else { return nil }
+        if settings.isFollowing { return cursor }
+        return settings.isEnabled && lastActivity != nil && !isIdle ? cursor : nil
+    }
+
+    /// No click for `idleSeconds` of displayed Mac time.
+    private var isIdle: Bool {
+        guard let last = lastActivity else { return true }
+        return displayedPTS_ > last && Double(displayedPTS_ - last) / 1_000_000 > settings.idleSeconds
+    }
 
     mutating func reset() {
         self = ZoomAnimator(settings: settings)
@@ -154,7 +169,7 @@ nonisolated struct ZoomAnimator: Sendable {
         pulses.append(ClickPulse(position: click.position, startMicros: click.ptsMicros))
         cursor = click.position
         lastActivity = click.ptsMicros
-        guard settings.isEnabled, !settings.isFollowing else { return }
+        guard settings.isEnabled, !settings.isFollowing, settings.effect == .zoom else { return }
         targetScale = min(max(settings.level, ZoomSettings.levelRange.lowerBound), ZoomSettings.levelRange.upperBound)
         targetCenter = Self.clampedCenter((click.position.x, click.position.y), scale: targetScale)
     }
@@ -172,7 +187,7 @@ nonisolated struct ZoomAnimator: Sendable {
     }
 
     private mutating func applyFollow() {
-        switch settings.followMode {
+        switch settings.effect {
         case .zoom:
             guard let cursor else { return }
             targetScale = min(max(settings.followLevel, ZoomSettings.followLevelRange.lowerBound), ZoomSettings.followLevelRange.upperBound)
