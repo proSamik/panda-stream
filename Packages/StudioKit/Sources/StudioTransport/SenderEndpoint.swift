@@ -170,14 +170,15 @@ public final class SenderEndpoint: @unchecked Sendable {
         }
     }
 
-    /// Queues an encoded frame. If more than 2 frames are waiting, the oldest non-key
-    /// frame is dropped — the newest frame always wins. Safe from any thread.
+    /// Queues an encoded frame. If more than 2 frames of the same video stream are waiting,
+    /// that stream's oldest non-key frame is dropped — the newest frame wins. Safe from any thread.
     public func sendMedia(_ frame: Data, kind: MediaKind, flags: MediaFlags = [], ptsMicros: UInt64) {
         queue.async { [self] in
             guard active?.media != nil else { return }
             mediaQueue.append(QueuedFrame(data: frame, kind: kind, flags: flags, pts: ptsMicros))
-            while mediaQueue.filter({ $0.kind == .video }).count > Self.maxQueuedFrames,
-                  let index = mediaQueue.firstIndex(where: { $0.kind == .video && !$0.flags.contains(.keyframe) }) {
+            // Per video stream: more than 2 waiting → drop that stream's oldest non-key frame.
+            while kind.isVideo, mediaQueue.filter({ $0.kind == kind }).count > Self.maxQueuedFrames,
+                  let index = mediaQueue.firstIndex(where: { $0.kind == kind && !$0.flags.contains(.keyframe) }) {
                 mediaQueue.remove(at: index)
             }
             pumpMedia()
