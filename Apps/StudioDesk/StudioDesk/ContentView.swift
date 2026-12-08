@@ -14,6 +14,8 @@ struct ContentView: View {
     @Environment(StudioModel.self) private var model
     @State private var showingMac = false
     @State private var showingSettings = false
+    @State private var showingScreenPicker = false
+    @State private var showingCameraPicker = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// iPadOS windows can be resized down to phone-like sizes; adapt instead of overflowing.
@@ -53,11 +55,18 @@ struct ContentView: View {
 
     private var sourcesColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
-            MonitorView(title: "Mac Screen", sceneName: "", view: model.macView, placeholder: model.macPlaceholder,
-                        identifier: "mac")
+            // Tap a source to choose what feeds it (floating widget).
+            MonitorView(title: "Mac Screen", sceneName: model.macName == nil ? "" : "Tap to choose",
+                        view: model.macView, placeholder: model.macPlaceholder, identifier: "mac")
+                .contentShape(Rectangle())
+                .onTapGesture { showingScreenPicker = true }
+                .popover(isPresented: $showingScreenPicker) { ScreenSourcePicker().environment(model) }
             MacHealthChip()
-            MonitorView(title: "Camera", sceneName: "", view: model.cameraView, placeholder: model.cameraPlaceholder,
-                        placeholderSymbol: "video", identifier: "camera")
+            MonitorView(title: "Camera", sceneName: model.cameraName ?? "Tap to choose", view: model.cameraView,
+                        placeholder: model.cameraPlaceholder, placeholderSymbol: "video", identifier: "camera")
+                .contentShape(Rectangle())
+                .onTapGesture { showingCameraPicker = true }
+                .popover(isPresented: $showingCameraPicker) { CameraPicker().environment(model) }
             CameraHealthChip()
             AudioStrips()
         }
