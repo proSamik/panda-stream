@@ -312,3 +312,27 @@ The goal is under 80 ms from a Mac screen change to the iPad preview, and under 
 
 - Mac sender: RAM ≤ 250 MB, CPU ≤ 10% on one core at 1440p60, GPU ≤ 10%.
 - iPad studio: sustained 1080p30 output for 3 hours without `thermalState` reaching `.serious`; 0 dropped program frames in a 30-minute test.
+
+## As-built amendments (protocol v1)
+
+These changes to the tables above are part of protocol version 1, as rule 2 requires.
+
+**Security (new).** The brief's protocol had no authentication. Anyone on the LAN could have pulled the screen. v1 adds:
+
+| type | Direction | Payload | Purpose |
+| --- | --- | --- | --- |
+| `hello` | iPad → Mac | version, device name, Ed25519 identity key, SHA-256 commitment to its ephemeral key | Starts the handshake |
+| `helloAck` | Mac → iPad | version, device name, identity key, X25519 ephemeral key, nonce, signature | Mac proves its identity |
+| `auth` | iPad → Mac | ephemeral key, nonce, signature | iPad reveals its key and proves its identity |
+| `pairing` | Mac → iPad | `trusted` / `awaitingApproval` / `approved` / `denied` | First-time pairing state |
+| `sessionReady` | Mac → iPad | UDP media port, display size + scale | Sent only after the iPad is authorised |
+| `senderState` | Mac → iPad | idle / streaming / paused / privacy / permissionMissing | UI status |
+
+- After `auth`, every control message is sent as `ciphertext ‖ tag` (ChaCha20-Poly1305, counter nonce, one key per direction). Before it, only the three handshake messages are accepted.
+- Every media payload is encrypted, with the 24-byte header as associated data. The nonce is `kind ‖ frameSeq ‖ fragIndex`, and the 16-byte tag counts toward the 1,200-byte payload.
+- Media kind `3 = bind`: an encrypted datagram from the iPad that ties its UDP flow to the session. It must come from the control connection's host.
+- Header flag bit 2 = HEVC (cleared = H.264).
+- Only `_studiodesk-ctl._tcp` is advertised. The UDP port is sent inside the encrypted session, so `_studiodesk._udp` is no longer used.
+- `caret` is not implemented. It needs the Accessibility API, which the Mac App Store sandbox does not allow for reading other apps.
+
+**Program pixel format.** The compositor renders BGRA IOSurfaces. VideoToolbox converts them to YUV in hardware inside HaishinKit's encoder.
