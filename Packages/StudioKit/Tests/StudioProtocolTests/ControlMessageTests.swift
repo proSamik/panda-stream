@@ -22,7 +22,12 @@ struct ControlMessageTests {
         .selectSource(.display(id: 1, excludedBundleIDs: ["com.1password.1password"])),
         .selectSource(.window(id: 7)),
         .setVideoConfig(.default),
-        .start, .stop, .privacy(true), .requestKeyframe,
+        .start, .stop, .privacy(true), .requestKeyframe(.video), .requestKeyframe(.cameraVideo),
+        .listDevices,
+        .devices(DeviceList(cameras: [CaptureDeviceInfo(id: "cam-1", name: "DJI Osmo Pocket 4", kind: .external)],
+                            microphones: [CaptureDeviceInfo(id: "mic-1", name: "MacBook Air Microphone", kind: .builtIn)])),
+        .setCamera(DeviceSelection(deviceID: "cam-1")), .setCamera(.off),
+        .setMicrophone(DeviceSelection(deviceID: "mic-1")), .setSystemAudio(false),
         .stats(ReceiverStats(lossPercent: 1.5, jitterMillis: 3, decodeMillis: 4)),
         .senderState(.streaming),
         .ping(Ping(sentMicros: 1)), .pong(Pong(echoedMicros: 1, replyMicros: 2)),
@@ -73,6 +78,25 @@ struct ControlMessageTests {
     @Test func cursorImageLimits() {
         #expect(!CursorImage(png: Data(count: CursorImage.maxPNGBytes + 1), hotspot: .init(x: 0, y: 0), pointWidth: 16, pointHeight: 16).isValid)
         #expect(!CursorImage(png: Data([1]), hotspot: .init(x: 0, y: 0), pointWidth: 0, pointHeight: 16).isValid)
+    }
+
+    @Test func oversizedThumbnailsAreDropped() throws {
+        let big = Data(count: SourceThumbnail.maxBytes + 1)
+        #expect(DisplaySource(id: 1, name: "D", width: 1, height: 1, thumbnail: big).thumbnail == nil)
+        let small = Data(repeating: 1, count: 100)
+        let window = WindowSource(id: 2, appName: "Xcode", title: "T", thumbnail: small)
+        let decoded = try ControlMessage(jsonData: try ControlMessage.sources(SourceList(windows: [window])).jsonData())
+        guard case let .sources(list) = decoded else { Issue.record("wrong type"); return }
+        #expect(list.windows.first?.thumbnail == small)
+        // A v1-style source without a thumbnail still decodes.
+        let legacy = #"{"type":"sources","payload":{"displays":[{"id":1,"name":"D","width":1,"height":1}],"windows":[],"apps":[]}}"#
+        #expect(try ControlMessage(jsonData: Data(legacy.utf8)) == .sources(SourceList(displays: [DisplaySource(id: 1, name: "D", width: 1, height: 1)])))
+    }
+
+    @Test func deviceListsAreCapped() {
+        let many = (0 ..< 100).map { CaptureDeviceInfo(id: "\($0)", name: "Cam \($0)", kind: .external) }
+        #expect(DeviceList(cameras: many).cameras.count == DeviceList.maxDevices)
+        #expect(CaptureDeviceInfo(id: String(repeating: "x", count: 1_000), name: "n", kind: .builtIn).id.count == 256)
     }
 
     @Test func errorMessagesAreTruncated() {
