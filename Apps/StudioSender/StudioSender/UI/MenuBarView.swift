@@ -5,6 +5,7 @@
 //  Menu-bar panel: status, current source, bitrate and quick controls.
 //
 
+import StudioTransport
 import SwiftUI
 
 struct MenuBarView: View {
@@ -21,6 +22,19 @@ struct MenuBarView: View {
                 LabeledContent("Loss", value: String(format: "%.1f %%", controller.lossPercent))
             }
             .font(.callout)
+
+            if let request = controller.pairingRequest {
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("“\(request.deviceName)” wants to pair").font(.callout.weight(.semibold))
+                    Text("Allow only if the iPad shows:").font(.caption).foregroundStyle(.secondary)
+                    Text(request.code).font(.system(.title, design: .monospaced).weight(.semibold))
+                    HStack {
+                        Button("Don’t Allow") { controller.denyPairing() }
+                        Button("Allow") { controller.approvePairing() }.buttonStyle(.borderedProminent)
+                    }
+                }
+            }
 
             Divider()
 
