@@ -24,6 +24,16 @@ nonisolated struct MacOverlay: @unchecked Sendable {
     /// Cursor size in source pixels (already includes the 1.5× sprite scale).
     var cursorSourceSize = CGSize(width: 0, height: 0)
     var pulses: [(position: NormalizedPoint, progress: Double)] = []
+    /// Follow → Magnifier: lens centre in source coordinates.
+    var magnifierCenter: NormalizedPoint?
+    var magnifier = MagnifierSettings()
+}
+
+/// Where the magnifier lens sits on screen and which part of the source it shows.
+nonisolated struct LensGeometry: Equatable, Sendable {
+    let destination: NormalizedRect
+    let crop: NormalizedRect
+    let cornerRadius: Double
 }
 
 nonisolated final class Compositor: @unchecked Sendable {
@@ -152,9 +162,12 @@ nonisolated final class Compositor: @unchecked Sendable {
                     guard let bgra = planeTexture(pixelBuffer, plane: nil, format: .bgra8Unorm, keepAlive: &cache) else { continue }
                     textures = [bgra]
                 }
-                let crop = layer.source == .mac ? overlay.crop : layer.crop
-                let sourceSize = CGSize(width: CGFloat(CVPixelBufferGetWidth(pixelBuffer)) * crop.width,
-                                        height: CGFloat(CVPixelBufferGetHeight(pixelBuffer)) * crop.height)
+                let pixels = CGSize(width: CVPixelBufferGetWidth(pixelBuffer), height: CVPixelBufferGetHeight(pixelBuffer))
+                let baseCrop = layer.source == .mac ? overlay.crop : layer.crop
+                // keepsAspect → letterbox inside the destination; otherwise fill it by centre-cropping.
+                let crop = layer.keepsAspect ? baseCrop
+                    : Self.aspectFillCrop(baseCrop, sourcePixels: pixels, destination: layer.destination, targetSize: target.size)
+                let sourceSize = CGSize(width: pixels.width * crop.width, height: pixels.height * crop.height)
                 let destination = layer.keepsAspect
                     ? Self.aspectFit(sourceSize, in: layer.destination, targetSize: target.size)
                     : layer.destination
@@ -163,6 +176,14 @@ nonisolated final class Compositor: @unchecked Sendable {
                          borderWidth: layer.borderWidth * Double(target.height), borderColor: layer.borderColor,
                          targetSize: target.size)
                 if layer.source == .mac {
+                    if let center = overlay.magnifierCenter,
+                       let lens = Self.lensGeometry(center: center, settings: overlay.magnifier, layer: destination,
+                                                    crop: crop, targetSize: target.size) {
+                        // The lens samples the full-resolution Mac frame, so it stays sharp.
+                        drawQuad(encoder, textures: textures, kind: isYUV ? .yuv : .bgra, destination: lens.destination,
+                                 crop: lens.crop, opacity: 1, cornerRadius: lens.cornerRadius, borderWidth: 3,
+                                 borderColor: RGBAColor(red: 1, green: 1, blue: 1, alpha: 0.9), targetSize: target.size)
+                    }
                     drawOverlay(encoder, overlay: overlay, layerDestination: destination,
                                 sourcePixelWidth: CGFloat(CVPixelBufferGetWidth(pixelBuffer)), targetSize: target.size)
                 }
@@ -260,6 +281,39 @@ nonisolated final class Compositor: @unchecked Sendable {
         let scale = min(boxW / source.width, boxH / source.height)
         let w = source.width * scale / targetSize.width, h = source.height * scale / targetSize.height
         return NormalizedRect(x: rect.x + (rect.width - w) / 2, y: rect.y + (rect.height - h) / 2, width: w, height: h)
+    }
+
+    /// Lens rectangle centred on the cursor (kept inside the frame) and the source area it
+    /// magnifies, both clamped. Mirrors Subclip Live's callout geometry.
+    static func lensGeometry(center p: NormalizedPoint, settings: MagnifierSettings, layer d: NormalizedRect,
+                             crop: NormalizedRect, targetSize: CGSize) -> LensGeometry? {
+        guard d.width > 0, d.height > 0, crop.width > 0, crop.height > 0, targetSize.height > 0 else { return nil }
+        let u = (p.x - crop.x) / crop.width, v = (p.y - crop.y) / crop.height
+        guard (0 ... 1).contains(u), (0 ... 1).contains(v) else { return nil }
+        let aspect = Double(targetSize.width / targetSize.height)
+        let isRectangle = settings.shape == .rectangle
+        let w = isRectangle ? settings.width : settings.size / aspect      // fractions of target width
+        let h = isRectangle ? settings.height : settings.size              // fractions of target height
+        let tx = d.x + u * d.width, ty = d.y + v * d.height
+        let destination = NormalizedRect(x: min(max(tx - w / 2, 0), 1 - w), y: min(max(ty - h / 2, 0), 1 - h),
+                                         width: w, height: h)
+        let magnification = min(max(settings.magnification, MagnifierSettings.magnificationRange.lowerBound),
+                                MagnifierSettings.magnificationRange.upperBound)
+        let sw = w / magnification * crop.width / d.width, sh = h / magnification * crop.height / d.height
+        let source = NormalizedRect(x: min(max(p.x - sw / 2, 0), 1 - sw), y: min(max(p.y - sh / 2, 0), 1 - sh),
+                                    width: sw, height: sh)
+        return LensGeometry(destination: destination, crop: source, cornerRadius: settings.shape == .circle ? 0.5 : 0.12)
+    }
+
+    /// Shrinks `crop` around its centre so the shown part has the destination's aspect ratio.
+    static func aspectFillCrop(_ crop: NormalizedRect, sourcePixels: CGSize, destination: NormalizedRect,
+                               targetSize: CGSize) -> NormalizedRect {
+        let sourceAspect = (sourcePixels.width * crop.width) / max(sourcePixels.height * crop.height, 1)
+        let destinationAspect = (destination.width * targetSize.width) / max(destination.height * targetSize.height, 1)
+        guard sourceAspect > 0, destinationAspect > 0 else { return crop }
+        var width = crop.width, height = crop.height
+        if sourceAspect > destinationAspect { width *= destinationAspect / sourceAspect } else { height *= sourceAspect / destinationAspect }
+        return NormalizedRect(x: crop.x + (crop.width - width) / 2, y: crop.y + (crop.height - height) / 2, width: width, height: height)
     }
 
     private static func makePool() -> CVPixelBufferPool? {
