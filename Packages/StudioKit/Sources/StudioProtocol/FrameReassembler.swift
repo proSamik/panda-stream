@@ -118,7 +118,7 @@ public struct FrameReassembler: Sendable {
     }
 
     /// Serial-number comparison (RFC 1982) so sequence wrap-around keeps working.
-    static func isNewer(_ seq: UInt32, than other: UInt32) -> Bool {
+    public static func isNewer(_ seq: UInt32, than other: UInt32) -> Bool {
         seq != other && (seq &- other) < UInt32(1 << 31)
     }
 
