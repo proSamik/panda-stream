@@ -15,6 +15,14 @@ is the command center where every input is mixed, and the final program goes out
 
 <sub>Diagram source: [docs/images/architecture.excalidraw](docs/images/architecture.excalidraw). Open it at excalidraw.com to edit.</sub>
 
+### Screenshots
+
+![StudioDesk on iPad: the Mac screen and camera monitors on the left, the Stream Preview with the camera bubble on the right, and the scene buttons below](docs/images/ipad-studiodesk.png)
+
+<p align="center"><img src="docs/images/mac-studiosender.png" width="420" alt="StudioSender on the Mac: streaming to the paired iPad, Screen Recording allowed, one trusted iPad"></p>
+
+<sub>Real screenshots from an iPad Pro M4 and a MacBook Air M2. The person on camera is an AI-generated stand-in, sent through OBS's virtual camera.</sub>
+
 - **StudioSender (macOS 14+, Apple silicon):** a menu-bar app that captures a display, a single window, or a display with chosen apps hidden, plus the Mac's system audio. On request it also captures the Mac's camera (built-in, a USB webcam such as a DJI, or an iPhone via Continuity Camera) and microphone. It encodes in hardware and sends. It never composites, so it stays light while you build.
 - **StudioDesk (iPadOS 17+):** decodes the Mac feed and captures a UVC webcam such as the DJI Osmo Pocket in webcam mode. A Metal compositor builds the scenes (Screen, Screen + Cam, Camera, Side by Side, Be Right Back) with crossfades, click auto-zoom and a redrawn cursor. It mixes the mic and Mac audio and publishes to Twitch, YouTube or any RTMPS server.
 - **StudioKit:** the shared Swift package. It holds the wire protocol, the end-to-end security, transport, codecs and clock. The protocol is defined only here, so the two apps cannot drift apart.
