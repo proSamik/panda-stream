@@ -6,6 +6,16 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		8A961984C67085F168E0871D /* StudioClock in Frameworks */ = {isa = PBXBuildFile; productRef = FBFC162CDD382F2E90FCD88D /* StudioClock */; };
+		4A6DBF5B7B23FB7FB6DD6213 /* StudioProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = 643B925A0F66B4363FF38698 /* StudioProtocol */; };
+		AC9B1E262629E7B19BBE79E4 /* StudioSecurity in Frameworks */ = {isa = PBXBuildFile; productRef = 0532D25E0D83F4CE98C5F4DC /* StudioSecurity */; };
+		F4BA2AE816ADA40DDA987241 /* StudioTransport in Frameworks */ = {isa = PBXBuildFile; productRef = 6F1F9DF4A775EA1A125F6A24 /* StudioTransport */; };
+		4F62F3E456504F5E6209A5EE /* StudioCodec in Frameworks */ = {isa = PBXBuildFile; productRef = F09EEA2A388FA3774CD5811B /* StudioCodec */; };
+		E556CFDA72163582E40D5AAD /* HaishinKit in Frameworks */ = {isa = PBXBuildFile; productRef = CD5CA429C8FF549F0DCD2AD9 /* HaishinKit */; };
+		CAEAB6DC2A89EC32B6425FE1 /* RTMPHaishinKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3C2BE78E114A93A367ADEB57 /* RTMPHaishinKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		975027F5D24668C8E597E950 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -30,9 +40,22 @@
 		720939D38568167FF4374B3F /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Signing.xcconfig; path = ../../Config/Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		D09CB04E3C9766E7E08C28BA /* Exceptions for "StudioDesk" folder in "StudioDesk" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 31D098B6CBF72A140096D42C /* StudioDesk */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		504AA6580FB46B211D3B2446 /* StudioDesk */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D09CB04E3C9766E7E08C28BA /* Exceptions for "StudioDesk" folder in "StudioDesk" target */,
+			);
 			path = StudioDesk;
 			sourceTree = "<group>";
 		};
@@ -53,6 +76,13 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8A961984C67085F168E0871D /* StudioClock in Frameworks */,
+				4A6DBF5B7B23FB7FB6DD6213 /* StudioProtocol in Frameworks */,
+				AC9B1E262629E7B19BBE79E4 /* StudioSecurity in Frameworks */,
+				F4BA2AE816ADA40DDA987241 /* StudioTransport in Frameworks */,
+				4F62F3E456504F5E6209A5EE /* StudioCodec in Frameworks */,
+				E556CFDA72163582E40D5AAD /* HaishinKit in Frameworks */,
+				CAEAB6DC2A89EC32B6425FE1 /* RTMPHaishinKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -130,6 +160,13 @@
 			);
 			name = StudioDesk;
 			packageProductDependencies = (
+				FBFC162CDD382F2E90FCD88D /* StudioClock */,
+				643B925A0F66B4363FF38698 /* StudioProtocol */,
+				0532D25E0D83F4CE98C5F4DC /* StudioSecurity */,
+				6F1F9DF4A775EA1A125F6A24 /* StudioTransport */,
+				F09EEA2A388FA3774CD5811B /* StudioCodec */,
+				CD5CA429C8FF549F0DCD2AD9 /* HaishinKit */,
+				3C2BE78E114A93A367ADEB57 /* RTMPHaishinKit */,
 			);
 			productName = StudioDesk;
 			productReference = 26DA2454E425BA329D3C57FF /* StudioDesk.app */;
@@ -214,6 +251,8 @@
 			mainGroup = CAC059CA33566E6B1E8E41E8;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				3656AFB3B510B09347A307C6 /* XCLocalSwiftPackageReference "StudioKit" */,
+				AD5D69168F333CC7C3B820D2 /* XCRemoteSwiftPackageReference "HaishinKit.swift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 6971363BECAC870F97941543 /* Products */;
@@ -418,10 +457,18 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = StudioDesk/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = StudioDesk;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
+				INFOPLIST_KEY_NSCameraUsageDescription = "StudioDesk shows your USB webcam (for example a DJI Osmo Pocket) in your live stream.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "StudioDesk finds your Mac running StudioSender on your local network to show its screen in your stream.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "StudioDesk mixes your webcam or iPad microphone into your live stream.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -447,10 +494,18 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = StudioDesk/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = StudioDesk;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
+				INFOPLIST_KEY_NSCameraUsageDescription = "StudioDesk shows your USB webcam (for example a DJI Osmo Pocket) in your live stream.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "StudioDesk finds your Mac running StudioSender on your local network to show its screen in your stream.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "StudioDesk mixes your webcam or iPad microphone into your live stream.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -587,6 +642,56 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		3656AFB3B510B09347A307C6 /* XCLocalSwiftPackageReference "StudioKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../Packages/StudioKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		AD5D69168F333CC7C3B820D2 /* XCRemoteSwiftPackageReference "HaishinKit.swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/HaishinKit/HaishinKit.swift";
+			requirement = {
+				kind = exactVersion;
+				version = 2.3.3;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		FBFC162CDD382F2E90FCD88D /* StudioClock */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioClock;
+		};
+		643B925A0F66B4363FF38698 /* StudioProtocol */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioProtocol;
+		};
+		0532D25E0D83F4CE98C5F4DC /* StudioSecurity */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioSecurity;
+		};
+		6F1F9DF4A775EA1A125F6A24 /* StudioTransport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioTransport;
+		};
+		F09EEA2A388FA3774CD5811B /* StudioCodec */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioCodec;
+		};
+		CD5CA429C8FF549F0DCD2AD9 /* HaishinKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AD5D69168F333CC7C3B820D2 /* XCRemoteSwiftPackageReference "HaishinKit.swift" */;
+			productName = HaishinKit;
+		};
+		3C2BE78E114A93A367ADEB57 /* RTMPHaishinKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AD5D69168F333CC7C3B820D2 /* XCRemoteSwiftPackageReference "HaishinKit.swift" */;
+			productName = RTMPHaishinKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = BB7059D002A14B3C6BA1F7AF /* Project object */;
 }
