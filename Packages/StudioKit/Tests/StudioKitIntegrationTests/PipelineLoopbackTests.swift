@@ -39,7 +39,7 @@ struct PipelineLoopbackTests {
         let keyframeRequests = Collector<Bool>()
         sender.onEvent = { event in
             if case .mediaPathReady = event { mediaReady.append(true) }
-            if case .command(.requestKeyframe) = event { keyframeRequests.append(true) }
+            if case .command(.requestKeyframe(.video)) = event { keyframeRequests.append(true) }
         }
         await withCheckedContinuation { c in try! sender.start { c.resume() } }
         defer { sender.stop() }
