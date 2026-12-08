@@ -4,16 +4,15 @@
 //
 //  Created by Samik Choudhury on 08/12/26.
 //
-//  Studio layout. Landscape: inputs on the left (Mac screen, camera, audio), the merged
-//  program and scene buttons on the right. Portrait: program first, then inputs, scenes,
-//  audio. Go Live is always in the top bar.
+//  Studio layout. Landscape: inputs on the left (Mac screen, camera, audio), the Stream
+//  Preview, scene buttons and chat on the right. Portrait: Stream Preview (and chat) first,
+//  then inputs, scenes, audio. Go Live is always in the top bar.
 //
 
 import SwiftUI
 
 struct ContentView: View {
     @Environment(StudioModel.self) private var model
-    @State private var showingMac = false
     @State private var showingSettings = false
     @State private var showingScreenPicker = false
     @State private var showingCameraPicker = false
@@ -30,41 +29,24 @@ struct ContentView: View {
             }
             // The iPad decides the shape: landscape = two columns, portrait = rows.
             GeometryReader { geometry in
-                Group {
-                    if geometry.size.width >= geometry.size.height {
-                        landscape(width: geometry.size.width)
-                    } else {
-                        portrait
-                    }
+                if geometry.size.width >= geometry.size.height {
+                    landscape(width: geometry.size.width)
+                } else {
+                    portrait
                 }
-                // Live comments float over the studio (never in the program).
-                .overlay(alignment: .topTrailing) {
-                    if model.showsChat {
-                        ChatPanel()
-                            .frame(width: min(380, geometry.size.width * 0.9), height: geometry.size.height * 0.85)
-                            .shadow(radius: 12)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
-                }
-                .animation(.snappy, value: model.showsChat)
             }
+            .animation(.snappy, value: model.showsChat)
         }
         .padding()
-        .sheet(isPresented: $showingMac) {
-            NavigationStack {
-                MacPanel()
-                    .navigationTitle("Mac")
-                    .toolbar { Button("Done") { showingMac = false }.accessibilityIdentifier("doneMac") }
-            }
-        }
         .sheet(isPresented: $showingSettings) { SettingsView() }
         // A new Mac wants pairing: bring the code up without a hunt.
         .onChange(of: model.isPairing) { _, pairing in
-            if pairing { showingMac = true }
+            if pairing { showingSettings = true }
         }
     }
 
-    /// Landscape: inputs on the left (2/5), the merged program on the right (3/5).
+    /// Landscape: inputs on the left (2/5); on the right the Stream Preview, scene buttons,
+    /// and — when open — the live chat underneath.
     private func landscape(width: CGFloat) -> some View {
         let spacing: CGFloat = 16
         return HStack(alignment: .top, spacing: spacing) {
@@ -76,14 +58,19 @@ struct ContentView: View {
             .frame(width: (width - spacing) * 0.4)
             VStack(alignment: .leading, spacing: 16) {
                 program
-                SceneBar().frame(maxHeight: .infinity, alignment: .top)
+                if model.showsChat {
+                    SceneBar().frame(height: 96)
+                    ChatPanel().frame(maxHeight: .infinity)
+                } else {
+                    SceneBar().frame(maxHeight: .infinity, alignment: .top)
+                }
             }
             .frame(maxWidth: .infinity)
         }
     }
 
-    /// Portrait: the program first, then the inputs side by side, then scene buttons that take
-    /// the remaining height, then audio. Scrolls only if the window is too short for all of it.
+    /// Portrait: the Stream Preview first (with the chat beside it when open), then the inputs
+    /// side by side, scene buttons, audio. Scrolls only if the window is too short for all of it.
     private var portrait: some View {
         ViewThatFits(in: .vertical) {
             portraitRows
@@ -93,7 +80,14 @@ struct ContentView: View {
 
     private var portraitRows: some View {
         VStack(alignment: .leading, spacing: 16) {
-            program
+            if model.showsChat {
+                HStack(alignment: .top, spacing: 16) {
+                    program
+                    ChatPanel().frame(width: 300).frame(maxHeight: 360)
+                }
+            } else {
+                program
+            }
             HStack(alignment: .top, spacing: 16) {
                 macSource
                 cameraSource
@@ -104,36 +98,33 @@ struct ContentView: View {
         }
     }
 
-    /// Mac screen as it arrives; tap to choose display or window (floating widget).
+    /// Mac screen as it arrives; the Change button opens the display/window picker.
     private var macSource: some View {
         VStack(alignment: .leading, spacing: 8) {
-            MonitorView(title: "Mac Screen", sceneName: model.macName == nil ? "" : "Tap to choose",
-                        view: model.macView, placeholder: model.macPlaceholder, identifier: "mac")
-                .contentShape(Rectangle())
-                .onTapGesture { showingScreenPicker = true }
+            MonitorView(title: "Mac Screen", sceneName: "", view: model.macView, placeholder: model.macPlaceholder,
+                        identifier: "mac", changeAction: { showingScreenPicker = true })
                 .popover(isPresented: $showingScreenPicker) { ScreenSourcePicker().environment(model) }
             MacHealthChip()
         }
     }
 
-    /// Chosen camera as it arrives; tap to choose Mac, iPad or off.
+    /// Chosen camera as it arrives; the Change button opens the Mac / iPad / off picker.
     private var cameraSource: some View {
         VStack(alignment: .leading, spacing: 8) {
-            MonitorView(title: "Camera", sceneName: model.cameraName ?? "Tap to choose", view: model.cameraView,
-                        placeholder: model.cameraPlaceholder, placeholderSymbol: "video", identifier: "camera")
-                .contentShape(Rectangle())
-                .onTapGesture { showingCameraPicker = true }
+            MonitorView(title: "Camera", sceneName: model.cameraName ?? "", view: model.cameraView,
+                        placeholder: model.cameraPlaceholder, placeholderSymbol: "video", identifier: "camera",
+                        changeAction: { showingCameraPicker = true })
                 .popover(isPresented: $showingCameraPicker) { CameraPicker().environment(model) }
             CameraHealthChip()
         }
     }
 
-    /// What goes out to the stream.
+    /// What goes out to the stream. Movable layers (the camera bubble) can be dragged.
     private var program: some View {
-        MonitorView(title: "Program", sceneName: model.programScene.name, view: model.programView,
+        MonitorView(title: "Stream Preview", sceneName: model.programScene.name, view: model.programView,
                     isProgram: true, isLive: model.isLive,
                     placeholder: model.showsMac(model.programScene) ? model.macPlaceholder : nil,
-                    identifier: "program")
+                    identifier: "program", allowsLayerDragging: true)
             .layoutPriority(1)
     }
 
@@ -144,8 +135,6 @@ struct ContentView: View {
                 Text("StudioDesk").font(.title3.weight(.bold))
             }
             Group {
-                Button("Mac", systemImage: "macbook") { showingMac = true }
-                    .accessibilityIdentifier("openMacPanel")
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
                     .accessibilityIdentifier("openSettings")
                 FollowToggle()
