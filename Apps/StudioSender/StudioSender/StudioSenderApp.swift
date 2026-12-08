@@ -10,6 +10,7 @@ import SwiftUI
 
 @main
 struct StudioSenderApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var controller = SenderController()
 
     var body: some Scene {
@@ -48,4 +49,10 @@ private struct MenuBarLabel: View {
                 NSApp.activate()
             }
     }
+}
+
+/// StudioSender is a menu-bar app: closing its window must not quit it, or the iPad
+/// would lose the Mac. Quit from the menu bar instead.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
