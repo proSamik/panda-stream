@@ -4,8 +4,9 @@
 //
 //  Created by Samik Choudhury on 08/12/26.
 //
-//  Studio layout: inputs on the left (Mac screen, camera, audio levels), the merged
-//  program and scene buttons on the right, Go Live in the top bar.
+//  Studio layout. Landscape: inputs on the left (Mac screen, camera, audio), the merged
+//  program and scene buttons on the right. Portrait: program first, then inputs, scenes,
+//  audio. Go Live is always in the top bar.
 //
 
 import SwiftUI
@@ -22,19 +23,17 @@ struct ContentView: View {
     private var isCompact: Bool { sizeClass == .compact }
 
     var body: some View {
-        // Left: every input exactly as it arrives. Right: the one merged program that streams.
         VStack(spacing: 16) {
             topBar
             if let banner = model.banner {
                 BannerView(text: banner) { model.dismissBanner() }
             }
-            // Sources take 2/5 of the width, the program 3/5 — measured from the space we have.
+            // The iPad decides the shape: landscape = two columns, portrait = rows.
             GeometryReader { geometry in
-                let spacing: CGFloat = 16
-                let sourcesWidth = (geometry.size.width - spacing) * 0.4
-                HStack(alignment: .top, spacing: spacing) {
-                    sourcesColumn.frame(width: sourcesWidth)
-                    programColumn.frame(maxWidth: .infinity)
+                if geometry.size.width >= geometry.size.height {
+                    landscape(width: geometry.size.width)
+                } else {
+                    portrait
                 }
             }
         }
@@ -53,35 +52,77 @@ struct ContentView: View {
         }
     }
 
-    private var sourcesColumn: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Tap a source to choose what feeds it (floating widget).
+    /// Landscape: inputs on the left (2/5), the merged program on the right (3/5).
+    private func landscape(width: CGFloat) -> some View {
+        let spacing: CGFloat = 16
+        return HStack(alignment: .top, spacing: spacing) {
+            VStack(alignment: .leading, spacing: 12) {
+                macSource
+                cameraSource
+                AudioStrips()
+            }
+            .frame(width: (width - spacing) * 0.4)
+            VStack(alignment: .leading, spacing: 16) {
+                program
+                SceneBar().frame(maxHeight: .infinity, alignment: .top)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// Portrait: the program first, then the inputs side by side, then scene buttons that take
+    /// the remaining height, then audio. Scrolls only if the window is too short for all of it.
+    private var portrait: some View {
+        ViewThatFits(in: .vertical) {
+            portraitRows
+            ScrollView { portraitRows }
+        }
+    }
+
+    private var portraitRows: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            program
+            HStack(alignment: .top, spacing: 16) {
+                macSource
+                cameraSource
+            }
+            SceneBar()
+                .frame(minHeight: 120, maxHeight: .infinity)
+            AudioStrips()
+        }
+    }
+
+    /// Mac screen as it arrives; tap to choose display or window (floating widget).
+    private var macSource: some View {
+        VStack(alignment: .leading, spacing: 8) {
             MonitorView(title: "Mac Screen", sceneName: model.macName == nil ? "" : "Tap to choose",
                         view: model.macView, placeholder: model.macPlaceholder, identifier: "mac")
                 .contentShape(Rectangle())
                 .onTapGesture { showingScreenPicker = true }
                 .popover(isPresented: $showingScreenPicker) { ScreenSourcePicker().environment(model) }
             MacHealthChip()
+        }
+    }
+
+    /// Chosen camera as it arrives; tap to choose Mac, iPad or off.
+    private var cameraSource: some View {
+        VStack(alignment: .leading, spacing: 8) {
             MonitorView(title: "Camera", sceneName: model.cameraName ?? "Tap to choose", view: model.cameraView,
                         placeholder: model.cameraPlaceholder, placeholderSymbol: "video", identifier: "camera")
                 .contentShape(Rectangle())
                 .onTapGesture { showingCameraPicker = true }
                 .popover(isPresented: $showingCameraPicker) { CameraPicker().environment(model) }
             CameraHealthChip()
-            AudioStrips()
         }
     }
 
-    private var programColumn: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            MonitorView(title: "Program", sceneName: model.programScene.name, view: model.programView,
-                        isProgram: true, isLive: model.isLive,
-                        placeholder: model.showsMac(model.programScene) ? model.macPlaceholder : nil,
-                        identifier: "program")
-                .layoutPriority(1)
-            SceneBar()
-                .frame(maxHeight: .infinity, alignment: .top)
-        }
+    /// What goes out to the stream.
+    private var program: some View {
+        MonitorView(title: "Program", sceneName: model.programScene.name, view: model.programView,
+                    isProgram: true, isLive: model.isLive,
+                    placeholder: model.showsMac(model.programScene) ? model.macPlaceholder : nil,
+                    identifier: "program")
+            .layoutPriority(1)
     }
 
     /// Always-visible controls: the main action (Go Live) is never hidden in an overflow menu.
