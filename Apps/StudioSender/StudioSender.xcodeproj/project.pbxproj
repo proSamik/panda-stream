@@ -1,0 +1,591 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		BB7267148B6283E6509FF284 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 600E2745BA2EA5C2B40B21FA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7DD610C9C8E4708876E259F4;
+			remoteInfo = StudioSender;
+		};
+		3B9EBE960E9356A6B8B97AB1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 600E2745BA2EA5C2B40B21FA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7DD610C9C8E4708876E259F4;
+			remoteInfo = StudioSender;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A4C106D9BE8023FE40235E7D /* StudioSender.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StudioSender.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6796776388CACC97560CB984 /* StudioSenderTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StudioSenderTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		22EDD86AEE2224D29DDAE7FA /* StudioSenderUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StudioSenderUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		411891B64B415997788935E3 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Signing.xcconfig; path = ../../Config/Signing.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		6353EA08D9BA88486BE86107 /* StudioSender */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StudioSender;
+			sourceTree = "<group>";
+		};
+		24D49BC51B9CE30C071D39A6 /* StudioSenderTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StudioSenderTests;
+			sourceTree = "<group>";
+		};
+		5FDE35B2A37D08696BB2FD25 /* StudioSenderUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StudioSenderUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D96209C2B983C4ABFA38A95C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		679E25D42FC4F026CDE65A09 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4750C1CCAD00B1CCD3B1A9C0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B779301376B6E901804633CF = {
+			isa = PBXGroup;
+			children = (
+				DD53C0081BC568C18F86AC8E /* Config */,
+				6353EA08D9BA88486BE86107 /* StudioSender */,
+				24D49BC51B9CE30C071D39A6 /* StudioSenderTests */,
+				5FDE35B2A37D08696BB2FD25 /* StudioSenderUITests */,
+				6BEC4A768B1EAA24FD291D88 /* Frameworks */,
+				282284E0E4BAA78D63070C7E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		DD53C0081BC568C18F86AC8E /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				411891B64B415997788935E3 /* Signing.xcconfig */,
+			);
+			name = Config;
+			sourceTree = "<group>";
+		};
+		6BEC4A768B1EAA24FD291D88 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		282284E0E4BAA78D63070C7E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A4C106D9BE8023FE40235E7D /* StudioSender.app */,
+				6796776388CACC97560CB984 /* StudioSenderTests.xctest */,
+				22EDD86AEE2224D29DDAE7FA /* StudioSenderUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7DD610C9C8E4708876E259F4 /* StudioSender */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 26D1CED1F5EF7728507FCA0B /* Build configuration list for PBXNativeTarget "StudioSender" */;
+			buildPhases = (
+				182CDC5202A20C2A87AC03B8 /* Sources */,
+				D96209C2B983C4ABFA38A95C /* Frameworks */,
+				D5F6C8AE601BF59F67ACABC1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6353EA08D9BA88486BE86107 /* StudioSender */,
+			);
+			name = StudioSender;
+			packageProductDependencies = (
+			);
+			productName = StudioSender;
+			productReference = A4C106D9BE8023FE40235E7D /* StudioSender.app */;
+			productType = "com.apple.product-type.application";
+		};
+		4520E66B156989425A9BF627 /* StudioSenderTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6E69FD5848B13C25579F31CA /* Build configuration list for PBXNativeTarget "StudioSenderTests" */;
+			buildPhases = (
+				AC7761C6BA8987A90890619C /* Sources */,
+				679E25D42FC4F026CDE65A09 /* Frameworks */,
+				D2EA4652D5D082DEBBB83685 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FB332041D5AA9713F90A545E /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				24D49BC51B9CE30C071D39A6 /* StudioSenderTests */,
+			);
+			name = StudioSenderTests;
+			packageProductDependencies = (
+			);
+			productName = StudioSenderTests;
+			productReference = 6796776388CACC97560CB984 /* StudioSenderTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		912292E5741ED6D248A7C539 /* StudioSenderUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 180637C8A8054F5320B412BC /* Build configuration list for PBXNativeTarget "StudioSenderUITests" */;
+			buildPhases = (
+				5E2047DB614D806D25FE502F /* Sources */,
+				4750C1CCAD00B1CCD3B1A9C0 /* Frameworks */,
+				7EDC69A264E14B1E467E012D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4B1062BEFFF4A34ECB7B67C6 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5FDE35B2A37D08696BB2FD25 /* StudioSenderUITests */,
+			);
+			name = StudioSenderUITests;
+			packageProductDependencies = (
+			);
+			productName = StudioSenderUITests;
+			productReference = 22EDD86AEE2224D29DDAE7FA /* StudioSenderUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		600E2745BA2EA5C2B40B21FA /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					7DD610C9C8E4708876E259F4 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					4520E66B156989425A9BF627 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 7DD610C9C8E4708876E259F4;
+					};
+					912292E5741ED6D248A7C539 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 7DD610C9C8E4708876E259F4;
+					};
+				};
+			};
+			buildConfigurationList = 7CE83F16A34B50259DE68FBB /* Build configuration list for PBXProject "StudioSender" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = B779301376B6E901804633CF;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 282284E0E4BAA78D63070C7E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7DD610C9C8E4708876E259F4 /* StudioSender */,
+				4520E66B156989425A9BF627 /* StudioSenderTests */,
+				912292E5741ED6D248A7C539 /* StudioSenderUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D5F6C8AE601BF59F67ACABC1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D2EA4652D5D082DEBBB83685 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7EDC69A264E14B1E467E012D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		182CDC5202A20C2A87AC03B8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC7761C6BA8987A90890619C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E2047DB614D806D25FE502F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		FB332041D5AA9713F90A545E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7DD610C9C8E4708876E259F4 /* StudioSender */;
+			targetProxy = BB7267148B6283E6509FF284 /* PBXContainerItemProxy */;
+		};
+		4B1062BEFFF4A34ECB7B67C6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7DD610C9C8E4708876E259F4 /* StudioSender */;
+			targetProxy = 3B9EBE960E9356A6B8B97AB1 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		B1BEB54C40169EE170B80E7D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 411891B64B415997788935E3 /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		D4D37CA0ADD33D5E627AC70D /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 411891B64B415997788935E3 /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		FABE425BA29D6BD55C2898F7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).StudioSender";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		0BEC91309FA77E17B41F1F6C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).StudioSender";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		48710056BA5D97A898FC7571 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).StudioSenderTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/StudioSender.app/Contents/MacOS/StudioSender";
+			};
+			name = Debug;
+		};
+		F7027FDE3404389747AFB98B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).StudioSenderTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/StudioSender.app/Contents/MacOS/StudioSender";
+			};
+			name = Release;
+		};
+		263608649CEB301DEFAA3FF2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).StudioSenderUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TEST_TARGET_NAME = StudioSender;
+			};
+			name = Debug;
+		};
+		1EF478DB3897D9FFED139567 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).StudioSenderUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TEST_TARGET_NAME = StudioSender;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7CE83F16A34B50259DE68FBB /* Build configuration list for PBXProject "StudioSender" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1BEB54C40169EE170B80E7D /* Debug */,
+				D4D37CA0ADD33D5E627AC70D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		26D1CED1F5EF7728507FCA0B /* Build configuration list for PBXNativeTarget "StudioSender" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FABE425BA29D6BD55C2898F7 /* Debug */,
+				0BEC91309FA77E17B41F1F6C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6E69FD5848B13C25579F31CA /* Build configuration list for PBXNativeTarget "StudioSenderTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				48710056BA5D97A898FC7571 /* Debug */,
+				F7027FDE3404389747AFB98B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		180637C8A8054F5320B412BC /* Build configuration list for PBXNativeTarget "StudioSenderUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				263608649CEB301DEFAA3FF2 /* Debug */,
+				1EF478DB3897D9FFED139567 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 600E2745BA2EA5C2B40B21FA /* Project object */;
+}
