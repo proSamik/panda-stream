@@ -46,6 +46,7 @@ final class SenderController {
     private(set) var isPrivate = false
     private(set) var hasScreenPermission = CGPreflightScreenCaptureAccess()
     let deviceName: String
+    let isUITesting: Bool
 
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "StudioSender", category: "session")
     private let trust: TrustStore
@@ -66,6 +67,7 @@ final class SenderController {
     ///   or starts capture, so UI tests run without permissions. It does NOT relax pairing.
     init(isUITesting: Bool = ProcessInfo.processInfo.arguments.contains("-UITesting")) {
         deviceName = Host.current().localizedName ?? "Mac"
+        self.isUITesting = isUITesting
         let store: any SecureStore = isUITesting
             ? InMemorySecureStore()
             : KeychainStore(service: (Bundle.main.bundleIdentifier ?? "StudioSender") + ".security")
