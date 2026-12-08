@@ -4,7 +4,7 @@
 //
 //  Fixed 24-byte big-endian header in front of every UDP media datagram:
 //
-//  | magic 2 | version 1 | kind 1 | flags 1 | reserved 1 | frameSeq 4 |
+//  | magic 2 | version 1 | kind 1 | flags 1 | reserved 1 | frameSeq 4 |  (frameSeq counts per kind)
 //  | fragIndex 2 | fragCount 2 | ptsMicros 8 | payloadLen 2 |
 //
 //  The header travels in clear text but is authenticated as AEAD associated data,
@@ -13,11 +13,20 @@
 
 import Foundation
 
-public enum MediaKind: UInt8, Sendable, CaseIterable {
+public enum MediaKind: UInt8, Codable, Sendable, CaseIterable {
+    /// Mac screen.
     case video = 1
+    /// Mac system audio.
     case audio = 2
     /// iPad → Mac: associates the iPad's UDP flow with an authenticated control session.
     case bind = 3
+    /// Mac camera (built-in, USB webcam such as a DJI, or iPhone via Continuity Camera).
+    case cameraVideo = 4
+    /// Mac microphone (built-in, USB mic, or a webcam's microphone).
+    case micAudio = 5
+
+    public var isVideo: Bool { self == .video || self == .cameraVideo }
+    public var isAudio: Bool { self == .audio || self == .micAudio }
 }
 
 public struct MediaFlags: OptionSet, Sendable, Hashable {
