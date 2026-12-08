@@ -40,6 +40,10 @@ open StudioDesk.xcworkspace
 4. Plug in the webcam (USB-C). In **Settings**, choose Twitch/YouTube and paste your stream key. The key is stored in the Keychain.
 5. Tap scene buttons to cut, and **Go Live** when ready.
 
+**Live comments (optional):** in **Settings ▸ Live chat**, enter your Twitch channel, your YouTube handle and your own
+YouTube Data API v3 key (stored in the Keychain). Twitch needs no key. For your local builds you can pre-fill these in the
+git-ignored `Config/Secrets.local.xcconfig` (see the `.example`). Never commit keys.
+
 Without a team, the Mac app is ad-hoc signed ("Sign to Run Locally"), so it still runs for development.
 
 ## Tests
@@ -78,6 +82,7 @@ Stage tags (`git tag -l 'stage-*'`) mark each tested step, so you can roll back 
 | M4 Auto-zoom + cursor | Built (click zoom, follow, idle zoom-out, cursor sprite, click pulse). Caret follow is left out because it needs the Accessibility API, which conflicts with the Mac App Store sandbox. |
 | M5 Polish | Thermal/background warnings done. WebSource overlays and local backup recording are not started. |
 | Extra: device verification | Native full-screen iPad app, flicker-free monitors, two-column studio (inputs left, program right), Follow zoom + magnifier (up to 6×), click zoom up to 5×. |
+| Extra: live comments | Twitch (anonymous, no key) and YouTube (your own Data API key) chat in a panel on the iPad, shown to the streamer only. |
 | Extra: Mac camera + mic (protocol v2) | MacBook/DJI/iPhone camera and Mac microphone stream to the iPad. Floating pickers for screen (with thumbnails), camera and mic. Mac system audio toggle, on by default. |
 
 The **M0 hardware spikes** from the brief (DJI Pocket UVC on the iPad, its microphone, RTMPS to
