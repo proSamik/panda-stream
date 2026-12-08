@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/icon.png" width="128" height="128" alt="StudioDesk app icon: a panda peeking over an iPad, holding a microphone"></p>
+
 # StudioDesk
 
 Turn an **iPad Pro into a live-streaming studio**. Your Mac only captures its screen; the iPad
@@ -10,6 +12,45 @@ is the command center where every input is mixed, and the final program goes out
 - **StudioSender (macOS 14+, Apple silicon):** a menu-bar app that captures a display, a single window, or a display with chosen apps hidden, plus the Mac's system audio. On request it also captures the Mac's camera (built-in, a USB webcam such as a DJI, or an iPhone via Continuity Camera) and microphone. It encodes in hardware and sends. It never composites, so it stays light while you build.
 - **StudioDesk (iPadOS 17+):** decodes the Mac feed and captures a UVC webcam such as the DJI Osmo Pocket in webcam mode. A Metal compositor builds the scenes (Screen, Screen + Cam, Camera, Side by Side, Be Right Back) with crossfades, click auto-zoom and a redrawn cursor. It mixes the mic and Mac audio and publishes to Twitch, YouTube or any RTMPS server.
 - **StudioKit:** the shared Swift package. It holds the wire protocol, the end-to-end security, transport, codecs and clock. The protocol is defined only here, so the two apps cannot drift apart.
+
+## Performance
+
+Measured on real hardware on 8 Dec 2026, during private YouTube test streams: a 3-minute stream and a 5-minute
+"feature tour" (click zoom, follow zoom, magnifier on click and on follow, and every scene) with a sync clapper on the Mac.
+
+| | Mac: StudioSender | iPad: StudioDesk |
+|---|---|---|
+| Hardware | MacBook, Apple M2, 8 CPU cores (4P + 4E), 24 GB | iPad Pro 11" M4, 9 CPU cores (3P + 6E), 8 GB |
+| Memory | ~157 MB | ~130 MB |
+| CPU, as % of one core | 10–28 % | ~17 % ¹ |
+| CPU, as share of all cores | 1.3–3.5 % of 8 cores | ~1.9 % of 9 cores ¹ |
+| Video | screen 31–50 fps, camera 29–30 fps (one dip to 19) | composites at 30 fps |
+| Mac to iPad round trip | 9–33 ms | |
+| Output | | 5.5–6.5 Mbps RTMPS, **0 dropped frames** |
+| Wi-Fi between devices | ~21 Mbps | |
+
+¹ Measured with Instruments while the iPad was compositing the Mac screen and camera without streaming. When live,
+video and audio encoding run on the iPad's hardware media engine, so CPU rises only a little.
+
+Video encoding and decoding run on Apple's media engines on both devices, so they barely show up as CPU. Both apps
+leave more than 95 % of their device's CPU free.
+
+### Estimate: everything on the Mac
+
+For comparison, this estimates a Mac-only setup on the same M2, which captures, composites and streams by itself the
+way desktop streaming apps do. **It is an estimate, not a measurement:** it adds up the parts measured above.
+
+| Work | Done where today | Mac-only estimate (M2) |
+|---|---|---|
+| Screen + camera capture and encode | Mac (measured 10–28 % of a core, 157 MB) | same |
+| Decode + Metal compositing (zoom, magnifier, scenes) | iPad (measured ~17 % of an M4 core, 130 MB) | about 20–25 % of an M2 core ² |
+| Program encode + RTMPS upload | iPad (hardware encoder) | about 3–5 % of a core, plus the Mac's encoder |
+| **Total on the Mac** | **10–28 % of one core, ~157 MB** | **about 35–60 % of one core (4–8 % of all 8 cores), ~300 MB** |
+
+² An M2 core is a little slower than an M4 core, so the same work takes a larger share.
+
+In short, splitting the work roughly halves the Mac's streaming load and keeps compositing and the upload off the
+machine you're building on. The Mac also never holds the stream key.
 
 ## Security
 
