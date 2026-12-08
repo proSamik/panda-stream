@@ -12,6 +12,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var keyDraft = ""
     @State private var keyError: String?
+    @State private var youtubeKeyDraft = ""
 
     var body: some View {
         @Bindable var model = model
@@ -55,6 +56,8 @@ struct SettingsView: View {
                     Text("Your key is stored only in this iPad's Keychain and is sent only to the server above.")
                 }
 
+                liveChatSection
+
                 Section("Audio") {
                     LabeledContent("Lip-sync offset") {
                         Slider(value: $model.syncOffsetMillis, in: -200 ... 200, step: 10)
@@ -75,6 +78,38 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .toolbar { Button("Done") { dismiss() }.accessibilityIdentifier("doneSettings") }
+        }
+    }
+
+    @ViewBuilder private var liveChatSection: some View {
+        @Bindable var chat = model.chat
+        Section {
+            LabeledContent("Twitch channel") {
+                TextField("channel", text: $chat.settings.twitchChannel)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().multilineTextAlignment(.trailing)
+            }
+            LabeledContent("YouTube handle") {
+                TextField("@handle", text: $chat.settings.youtubeHandle)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().multilineTextAlignment(.trailing)
+            }
+            LabeledContent("YouTube video (optional)") {
+                TextField("link or ID", text: $chat.settings.youtubeVideo)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().multilineTextAlignment(.trailing)
+            }
+            if chat.hasYouTubeKey {
+                Label("YouTube API key saved in Keychain", systemImage: "key.fill")
+                Button("Remove YouTube API Key", role: .destructive) { chat.removeYouTubeKey() }
+            } else {
+                SecureField("YouTube Data API v3 key", text: $youtubeKeyDraft)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .onSubmit { chat.saveYouTubeKey(youtubeKeyDraft); youtubeKeyDraft = "" }
+                Button("Save Key") { chat.saveYouTubeKey(youtubeKeyDraft); youtubeKeyDraft = "" }
+                    .disabled(youtubeKeyDraft.isEmpty)
+            }
+        } header: {
+            Text("Live chat")
+        } footer: {
+            Text("Twitch chat is read anonymously — no key needed. YouTube needs your own YouTube Data API v3 key (Google Cloud). Finding your live stream uses ~100 quota units, so it happens once; pasting the video link skips it. Comments are shown only to you.")
         }
     }
 
