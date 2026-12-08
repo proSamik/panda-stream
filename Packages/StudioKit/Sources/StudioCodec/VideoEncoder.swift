@@ -87,7 +87,10 @@ public final class VideoEncoder: @unchecked Sendable {
     private static func makeSession(config: VideoConfig) throws(VideoCodecError) -> VTCompressionSession {
         let codecType: CMVideoCodecType = config.codec == .hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
         func create(lowLatency: Bool) -> (OSStatus, VTCompressionSession?) {
-            var spec: [CFString: Any] = [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true]
+            var spec: [CFString: Any] = [:]
+            if #available(iOS 17.4, macOS 10.15, *) {
+                spec[kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder] = true
+            }
             if lowLatency { spec[kVTVideoEncoderSpecification_EnableLowLatencyRateControl] = true }
             var session: VTCompressionSession?
             let status = VTCompressionSessionCreate(allocator: nil, width: Int32(config.width), height: Int32(config.height),
