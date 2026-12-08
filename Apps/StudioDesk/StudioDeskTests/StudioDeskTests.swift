@@ -425,3 +425,38 @@ struct StudioUXTests {
         #expect(sample.cpuPercent >= 0)
     }
 }
+
+struct BubbleEditingTests {
+    private let bubble = NormalizedRect(x: 0.7, y: 0.7, width: 0.2, height: 0.2)
+
+    @Test func cornerResizeKeepsOppositeCornerFixed() {
+        let bigger = Corner.topLeft.resize(bubble, dx: -0.1, dy: -0.1, minimum: 0.08)
+        #expect(abs(bigger.width - 0.3) < 1e-9 && abs(bigger.x + bigger.width - 0.9) < 1e-9)   // bottom-right fixed
+        let tiny = Corner.bottomRight.resize(bubble, dx: -0.5, dy: -0.5, minimum: 0.08)
+        #expect(abs(tiny.width - 0.08) < 1e-9 && tiny.x == 0.7)                                  // never smaller than 8 %
+        let huge = Corner.bottomRight.resize(bubble, dx: 1, dy: 1, minimum: 0.08)
+        #expect(huge.x + huge.width <= 1 + 1e-9)                                                 // never off-frame
+    }
+
+    @Test func cropPanFollowsTheFinger() {
+        let crop = NormalizedRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)
+        let moved = CropEditing.pan(crop, dx: 0.2, dy: 0)          // finger right → image right → crop left
+        #expect(abs(moved.x - 0.15) < 1e-9)
+        #expect(CropEditing.pan(crop, dx: -5, dy: 0).x == 0.5)      // stays inside the camera image
+    }
+
+    @Test func pinchZoomsAroundTheCentre() {
+        let zoomed = CropEditing.zoom(.unit, by: 2)
+        #expect(zoomed == NormalizedRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
+        #expect(CropEditing.zoom(zoomed, by: 0.1) == .unit)                            // can't zoom out past the full image
+        #expect(abs(CropEditing.zoom(.unit, by: 100).width - CropEditing.minimumCrop) < 1e-9)
+    }
+
+    @Test func sceneLayerUpdateIsScopedToOneLayer() throws {
+        var scene = StudioScene.screenWithCamera
+        let bubbleID = try #require(scene.layers.last?.id)
+        scene.update(bubbleID) { $0.crop = NormalizedRect(x: 0.1, y: 0.1, width: 0.5, height: 0.5) }
+        #expect(scene.layers.last?.crop.width == 0.5)
+        #expect(scene.layers[1].crop == .unit)                     // the screen layer is untouched
+    }
+}
