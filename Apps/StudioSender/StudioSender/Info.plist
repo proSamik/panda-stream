@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Bonjour service advertised so the iPad finds this Mac without typing an IP. -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_studiodesk-ctl._tcp</string>
+	</array>
+	<!-- Uses only Apple's built-in cryptography (CryptoKit) — exempt from export documentation. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>
