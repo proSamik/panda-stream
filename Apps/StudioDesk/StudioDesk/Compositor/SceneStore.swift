@@ -16,17 +16,27 @@ nonisolated struct SceneStore: Sendable {
         return SceneStore(url: directory.appending(path: "scenes.json"))
     }
 
+    private struct File: Codable {
+        let version: Int
+        let scenes: [StudioScene]
+    }
+
+    /// Saved scenes, or the built-in ones when nothing (or an older format) is saved.
     func load() -> [StudioScene] {
         guard let data = try? Data(contentsOf: url),
-              let scenes = try? JSONDecoder().decode([StudioScene].self, from: data),
-              !scenes.isEmpty else { return StudioScene.builtIn }
-        return scenes
+              let file = try? JSONDecoder().decode(File.self, from: data),
+              file.version == StudioScene.builtInVersion, !file.scenes.isEmpty else { return StudioScene.builtIn }
+        return file.scenes
     }
 
     func save(_ scenes: [StudioScene]) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(scenes).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try encoder.encode(File(version: StudioScene.builtInVersion, scenes: scenes))
+            .write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
+
+    /// Where user images (e.g. a custom Be Right Back screen) are kept.
+    var imagesDirectory: URL { url.deletingLastPathComponent().appending(path: "Images", directoryHint: .isDirectory) }
 }
