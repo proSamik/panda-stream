@@ -23,7 +23,14 @@ public enum ControlMessage: Sendable, Equatable {
     case start
     case stop
     case privacy(Bool)
-    case requestKeyframe
+    /// Ask for a keyframe on one video stream (`.video` screen, `.cameraVideo` camera).
+    case requestKeyframe(MediaKind)
+    // v2: Mac cameras, microphones and system audio
+    case listDevices
+    case devices(DeviceList)
+    case setCamera(DeviceSelection)
+    case setMicrophone(DeviceSelection)
+    case setSystemAudio(Bool)
     case stats(ReceiverStats)
     case senderState(SenderState)
     case ping(Ping)
@@ -49,6 +56,11 @@ public enum ControlMessage: Sendable, Equatable {
         case .stop: "stop"
         case .privacy: "privacy"
         case .requestKeyframe: "requestKeyframe"
+        case .listDevices: "listDevices"
+        case .devices: "devices"
+        case .setCamera: "setCamera"
+        case .setMicrophone: "setMicrophone"
+        case .setSystemAudio: "setSystemAudio"
         case .stats: "stats"
         case .senderState: "senderState"
         case .ping: "ping"
@@ -93,7 +105,12 @@ extension ControlMessage: Codable {
         case "start": self = .start
         case "stop": self = .stop
         case "privacy": self = .privacy(try payload())
-        case "requestKeyframe": self = .requestKeyframe
+        case "requestKeyframe": self = .requestKeyframe(try payload())
+        case "listDevices": self = .listDevices
+        case "devices": self = .devices(try payload())
+        case "setCamera": self = .setCamera(try payload())
+        case "setMicrophone": self = .setMicrophone(try payload())
+        case "setSystemAudio": self = .setSystemAudio(try payload())
         case "stats": self = .stats(try payload())
         case "senderState": self = .senderState(try payload())
         case "ping": self = .ping(try payload())
@@ -128,7 +145,12 @@ extension ControlMessage: Codable {
         case let .cursorImage(p): try c.encode(p, forKey: .payload)
         case let .click(p): try c.encode(p, forKey: .payload)
         case let .error(p): try c.encode(p, forKey: .payload)
-        case .listSources, .start, .stop, .requestKeyframe: break
+        case let .requestKeyframe(p): try c.encode(p, forKey: .payload)
+        case let .devices(p): try c.encode(p, forKey: .payload)
+        case let .setCamera(p): try c.encode(p, forKey: .payload)
+        case let .setMicrophone(p): try c.encode(p, forKey: .payload)
+        case let .setSystemAudio(p): try c.encode(p, forKey: .payload)
+        case .listSources, .listDevices, .start, .stop: break
         }
     }
 }
