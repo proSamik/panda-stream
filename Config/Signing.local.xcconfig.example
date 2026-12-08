@@ -1,0 +1,16 @@
+//
+//  Signing.local.xcconfig.example
+//  StudioDesk
+//
+//  Copy to Config/Signing.local.xcconfig (git-ignored) and fill in your values.
+//  Never commit the copy.
+//
+
+// Your Apple Developer Team ID (Xcode ▸ Settings ▸ Accounts).
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Use a real identity once you have a team (instead of ad-hoc "-").
+CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development
+
+// Forks: use your own reverse-DNS prefix.
+// BUNDLE_ID_PREFIX = com.example
