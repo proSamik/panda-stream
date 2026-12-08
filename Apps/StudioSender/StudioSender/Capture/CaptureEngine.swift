@@ -6,7 +6,7 @@
 //  • Only `.complete` frames are encoded; when the screen is idle the last frame
 //    is re-sent at 5 fps so the iPad keeps receiving.
 //  • Privacy mode immediately encodes a black frame and stops capturing entirely.
-//  • System audio from the same stream is encoded to AAC.
+//  • System audio from the same stream is encoded to AAC (on by default, switchable).
 //
 
 import AVFoundation
@@ -36,8 +36,9 @@ nonisolated final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegat
     private var source: CaptureSource?
     private var config = VideoConfig.default
     private var encoder: VideoEncoder?
-    private var audioEncoder: AACEncoder?
-    private var audioFormat: AVAudioFormat?
+    private let audioEncoder = AudioPacketEncoder()
+    /// Mac system audio is on by default; the iPad can switch it off (then it is not even captured).
+    private var capturesSystemAudio = true
     private var lastFrame: CVPixelBuffer?
     private var blackFrame: CVPixelBuffer?
     private var lastEncodeMicros: UInt64 = 0
@@ -107,6 +108,18 @@ nonisolated final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegat
     }
 
     func forceKeyframe() { queue.async { self.encoder?.forceKeyframe() } }
+
+    /// Turns Mac system audio on or off; a running stream is reconfigured in place.
+    func setSystemAudio(_ enabled: Bool) async {
+        let update = await perform { () -> (SCStream, SCStreamConfiguration)? in
+            self.capturesSystemAudio = enabled
+            guard let stream = self.stream, let encoder = self.encoder else { return nil }
+            return (stream, Self.streamConfiguration(width: encoder.config.width, height: encoder.config.height,
+                                                     fps: encoder.config.fps, audio: enabled))
+        }
+        guard let (stream, configuration) = update else { return }
+        try? await stream.updateConfiguration(configuration)
+    }
     func setBitrate(_ bps: Int) { queue.async { self.encoder?.setBitrate(bps) } }
 
     var outputSize: CGSize {
@@ -121,7 +134,7 @@ nonisolated final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegat
         guard let (filter, configuration) = await perform({ () -> (SCContentFilter, SCStreamConfiguration)? in
             guard let source = self.source, let encoder = self.encoder else { return nil }
             return (source.filter, Self.streamConfiguration(width: encoder.config.width, height: encoder.config.height,
-                                                            fps: encoder.config.fps))
+                                                            fps: encoder.config.fps, audio: self.capturesSystemAudio))
         }) else { return }
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
@@ -137,7 +150,7 @@ nonisolated final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegat
         logger.info("capture stopped")
     }
 
-    static func streamConfiguration(width: Int, height: Int, fps: Int) -> SCStreamConfiguration {
+    static func streamConfiguration(width: Int, height: Int, fps: Int, audio: Bool) -> SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
         configuration.width = width
         configuration.height = height
@@ -146,7 +159,7 @@ nonisolated final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegat
         configuration.queueDepth = 3
         configuration.showsCursor = false // the iPad redraws the cursor
         configuration.scalesToFit = true
-        configuration.capturesAudio = true
+        configuration.capturesAudio = audio
         configuration.excludesCurrentProcessAudio = true
         configuration.sampleRate = Int(AACFormat.sampleRate)
         configuration.channelCount = Int(AACFormat.channels)
@@ -180,13 +193,8 @@ nonisolated final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegat
     }
 
     private func handleAudio(_ sample: CMSampleBuffer) {
-        guard !privacy, let pts = HostClock.micros(from: sample.presentationTimeStamp),
-              let pcm = Self.pcmBuffer(from: sample) else { return }
-        if audioFormat != pcm.format {
-            audioFormat = pcm.format
-            audioEncoder = try? AACEncoder(inputFormat: pcm.format)
-        }
-        for packet in audioEncoder?.encode(pcm) ?? [] { output.audio(packet, pts) }
+        guard !privacy, capturesSystemAudio, let pts = HostClock.micros(from: sample.presentationTimeStamp) else { return }
+        for packet in audioEncoder.encode(sample) { output.audio(packet, pts) }
     }
 
     // MARK: - Encoding helpers (on `queue`)
@@ -252,16 +260,6 @@ nonisolated final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegat
               let raw = attachments.first?[.status] as? Int,
               let status = SCFrameStatus(rawValue: raw) else { return false }
         return status == .complete
-    }
-
-    private static func pcmBuffer(from sample: CMSampleBuffer) -> AVAudioPCMBuffer? {
-        guard let description = sample.formatDescription,
-              let format = AVAudioFormat(cmAudioFormatDescription: description) as AVAudioFormat?,
-              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sample.numSamples)) else { return nil }
-        buffer.frameLength = buffer.frameCapacity
-        let status = CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(sample.numSamples),
-                                                                  into: buffer.mutableAudioBufferList)
-        return status == noErr ? buffer : nil
     }
 
     /// Allocated once per output size — never per frame.
