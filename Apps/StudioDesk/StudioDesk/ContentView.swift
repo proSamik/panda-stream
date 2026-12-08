@@ -14,21 +14,28 @@ struct ContentView: View {
     @Environment(StudioModel.self) private var model
     @State private var showingMac = false
     @State private var showingSettings = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// iPadOS windows can be resized down to phone-like sizes; adapt instead of overflowing.
+    private var isCompact: Bool { sizeClass == .compact }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             topBar
-            if let banner = model.banner {
-                BannerView(text: banner) { model.dismissBanner() }
+            ScrollView {
+                VStack(spacing: 16) {
+                    if let banner = model.banner {
+                        BannerView(text: banner) { model.dismissBanner() }
+                    }
+                    HStack(alignment: .top, spacing: 16) {
+                        MonitorView(title: "Preview", sceneName: model.previewScene.name, view: model.previewView)
+                        MonitorView(title: "Program", sceneName: model.programScene.name, view: model.programView,
+                                    isProgram: true, isLive: model.isLive)
+                    }
+                    SceneBar()
+                    HealthBar()
+                }
             }
-            HStack(alignment: .top, spacing: 16) {
-                MonitorView(title: "Preview", sceneName: model.previewScene.name, view: model.previewView)
-                MonitorView(title: "Program", sceneName: model.programScene.name, view: model.programView,
-                            isProgram: true, isLive: model.isLive)
-            }
-            SceneBar()
-            HealthBar()
-            Spacer(minLength: 0)
         }
         .padding()
         .sheet(isPresented: $showingMac) {
@@ -44,16 +51,28 @@ struct ContentView: View {
     /// Always-visible controls: the main action (Go Live) is never hidden in an overflow menu.
     private var topBar: some View {
         HStack(spacing: 12) {
-            Text("StudioDesk").font(.title3.weight(.bold))
-            Button("Mac", systemImage: "macbook") { showingMac = true }
-                .accessibilityIdentifier("openMacPanel")
-            Button("Settings", systemImage: "gearshape") { showingSettings = true }
-                .accessibilityIdentifier("openSettings")
-            Spacer()
-            LiveControls()
+            if !isCompact {
+                Text("StudioDesk").font(.title3.weight(.bold))
+            }
+            Group {
+                Button("Mac", systemImage: "macbook") { showingMac = true }
+                    .accessibilityIdentifier("openMacPanel")
+                Button("Settings", systemImage: "gearshape") { showingSettings = true }
+                    .accessibilityIdentifier("openSettings")
+            }
+            .labelStyle(isCompact ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
+            Spacer(minLength: 8)
+            LiveControls(isCompact: isCompact)
         }
         .buttonStyle(.bordered)
     }
+}
+
+/// Type-erased label style so the top bar can switch styles by size class.
+private struct AnyLabelStyle: LabelStyle {
+    private let make: (Configuration) -> AnyView
+    init(_ style: some LabelStyle) { make = { AnyView(style.makeBody(configuration: $0)) } }
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }
 
 private struct BannerView: View {
