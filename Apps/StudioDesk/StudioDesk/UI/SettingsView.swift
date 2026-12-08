@@ -5,6 +5,7 @@
 //  Streaming destination and key (Keychain), audio sync and transitions.
 //
 
+import PhotosUI
 import SwiftUI
 
 struct SettingsView: View {
@@ -13,11 +14,15 @@ struct SettingsView: View {
     @State private var keyDraft = ""
     @State private var keyError: String?
     @State private var youtubeKeyDraft = ""
+    @State private var brbPhoto: PhotosPickerItem?
+    @State private var brbError: String?
 
     var body: some View {
         @Bindable var model = model
         NavigationStack {
             Form {
+                MacSettingsSections()
+
                 Section {
                     Picker("Platform", selection: $model.destination.platform) {
                         ForEach(StreamDestination.Platform.allCases) { Text($0.title).tag($0) }
@@ -51,7 +56,10 @@ struct SettingsView: View {
                     }
                     if let keyError { Text(keyError).foregroundStyle(.red).font(.caption) }
                 } header: {
-                    Text("Stream Key")
+                    HStack {
+                        Text("Stream Key")
+                        HelpButton(title: "Where do I find my stream key?", identifier: "streamKeyHelp") { StreamKeyHelp() }
+                    }
                 } footer: {
                     Text("Your key is stored only in this iPad's Keychain and is sent only to the server above.")
                 }
@@ -65,10 +73,26 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Scenes") {
+                Section {
                     Toggle("Crossfade (300 ms)", isOn: $model.crossfades)
+                    PhotosPicker(selection: $brbPhoto, matching: .images) {
+                        Label(model.beRightBackImage == nil ? "Choose a Be Right Back picture…" : "Change the Be Right Back picture…",
+                              systemImage: "photo")
+                    }
+                    .accessibilityIdentifier("brbPicker")
+                    if model.beRightBackImage != nil {
+                        Button("Use the default Be Right Back screen", role: .destructive) { model.removeBeRightBackImage() }
+                    }
+                    if let brbError { Text(brbError).foregroundStyle(.red).font(.caption) }
                     Button("Reset Built-in Scenes", role: .destructive) { model.resetScenes() }
+                } header: {
+                    Text("Scenes")
+                } footer: {
+                    Text("Tip: in Screen + Cam, drag the camera on the Stream Preview to move it.")
                 }
+                .onChange(of: brbPhoto) { _, item in loadBeRightBack(item) }
+
+                DiagnosticsSection()
 
                 Section("About") {
                     LabeledContent("License", value: "GNU AGPL-3.0")
@@ -107,9 +131,12 @@ struct SettingsView: View {
                     .disabled(youtubeKeyDraft.isEmpty)
             }
         } header: {
-            Text("Live chat")
+            HStack {
+                Text("Live chat")
+                HelpButton(title: "How do I get a YouTube API key?", identifier: "youtubeKeyHelp") { YouTubeKeyHelp() }
+            }
         } footer: {
-            Text("Twitch chat is read anonymously — no key needed. YouTube needs your own YouTube Data API v3 key (Google Cloud). Finding your live stream uses ~100 quota units, so it happens once; pasting the video link skips it. Comments are shown only to you.")
+            Text("Twitch chat is read anonymously, no key needed. YouTube needs your own YouTube Data API v3 key (tap ? to see how to get one). Finding your live stream uses about 100 quota units, so it happens once; pasting the video link skips it. Comments are shown only to you.")
         }
     }
 
@@ -122,6 +149,20 @@ struct SettingsView: View {
                 .foregroundStyle(.orange).font(.caption)
         case let .invalid(reason):
             Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.caption)
+        }
+    }
+
+    private func loadBeRightBack(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        Task {
+            do {
+                guard let data = try await item.loadTransferable(type: Data.self) else { throw StudioError.unreadableImage }
+                try model.setBeRightBackImage(data)
+                brbError = nil
+            } catch {
+                brbError = error.localizedDescription
+            }
+            brbPhoto = nil
         }
     }
 
