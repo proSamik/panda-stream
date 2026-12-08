@@ -18,6 +18,9 @@ nonisolated final class CameraSource: NSObject, VideoSource, AVCaptureVideoDataO
     private let frames = LatestFrame()
     private var observers: [NSObjectProtocol] = []
     private var currentDevice: AVCaptureDevice?
+    /// Keeps the image level whatever way the iPad (or a built-in camera) is turned.
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var rotationObservation: NSKeyValueObservation?
 
     /// Called on the main actor when the active device or state changes.
     var onChange: (@MainActor @Sendable (_ name: String?, _ state: SourceState) -> Void)?
@@ -80,8 +83,25 @@ nonisolated final class CameraSource: NSObject, VideoSource, AVCaptureVideoDataO
             currentDevice = best
         }
         session.commitConfiguration()
+        observeRotation(of: currentDevice)
         frames.clear()
         notify()
+    }
+
+    private func observeRotation(of device: AVCaptureDevice?) {
+        rotationObservation = nil
+        rotation = device.map { AVCaptureDevice.RotationCoordinator(device: $0, previewLayer: nil) }
+        guard let rotation else { return }
+        applyRotation(rotation.videoRotationAngleForHorizonLevelCapture)
+        rotationObservation = rotation.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] _, change in
+            guard let self, let angle = change.newValue else { return }
+            queue.async { self.applyRotation(angle) }
+        }
+    }
+
+    private func applyRotation(_ angle: CGFloat) {
+        guard let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(angle) else { return }
+        connection.videoRotationAngle = angle
     }
 
     private func notify() {
