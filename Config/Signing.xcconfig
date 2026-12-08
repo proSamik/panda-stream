@@ -1,0 +1,23 @@
+//
+//  Signing.xcconfig
+//  StudioDesk
+//
+//  Shared, committed build settings for both apps. Contains NO team IDs,
+//  certificates or provisioning details — those are personal and live in
+//  Config/Signing.local.xcconfig (git-ignored). See Signing.local.xcconfig.example.
+//
+
+// Reverse-DNS prefix for every bundle identifier in the repo.
+// Forks: override this in Signing.local.xcconfig so you don't collide with the
+// official App Store build.
+BUNDLE_ID_PREFIX = app.subclip
+
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
+
+// With no team, macOS builds are ad-hoc signed ("Sign to Run Locally") so the
+// sandboxed sender still launches for development and UI tests.
+CODE_SIGN_IDENTITY[sdk=macosx*] = -
+
+// Optional, personal overrides (team ID, signing identity, bundle prefix).
+#include? "Signing.local.xcconfig"
