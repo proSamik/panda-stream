@@ -242,3 +242,43 @@ struct OutputTests {
         for preset in QualityPreset.allCases { #expect(preset.config.validated() == preset.config) }
     }
 }
+
+struct SourceChoiceTests {
+    private let devices = DeviceList(
+        cameras: [CaptureDeviceInfo(id: "dji", name: "DJI Osmo Pocket 4", kind: .external),
+                  CaptureDeviceInfo(id: "facetime", name: "FaceTime HD Camera", kind: .builtIn)],
+        microphones: [CaptureDeviceInfo(id: "mic", name: "MacBook Air Microphone", kind: .builtIn)])
+
+    @Test func defaultCameraIsTheMacBookCamera() {
+        #expect(SourceChoices.defaultCamera(from: devices) == .mac(id: "facetime"))
+        #expect(SourceChoices.defaultCamera(from: DeviceList()) == .iPad(id: nil))   // no Mac → iPad camera
+    }
+
+    @Test func rememberedChoicesSurviveOrFallBack() {
+        let fallback = SourceChoices.defaultCamera(from: devices)
+        #expect(SourceChoices.resolve(.mac(id: "dji"), available: devices.cameras, fallback: fallback) == .mac(id: "dji"))
+        #expect(SourceChoices.resolve(.mac(id: "unplugged"), available: devices.cameras, fallback: fallback) == fallback)
+        #expect(SourceChoices.resolve(.iPad(id: "front"), available: devices.cameras, fallback: fallback) == .iPad(id: "front"))
+        #expect(SourceChoices.resolve(.off, available: devices.cameras, fallback: fallback) == .off)
+        #expect(SourceChoices.resolve(nil, available: devices.cameras, fallback: fallback) == fallback)
+    }
+
+    @Test func onlyTheChosenMicrophoneIsHeard() {
+        #expect(SourceChoices.microphoneVolumes(choice: .mac(id: "mic"), gain: 0.8, muted: false) == (iPad: 0, mac: 0.8))
+        #expect(SourceChoices.microphoneVolumes(choice: .iPad(id: nil), gain: 0.8, muted: false) == (iPad: 0.8, mac: 0))
+        #expect(SourceChoices.microphoneVolumes(choice: .mac(id: "mic"), gain: 0.8, muted: true) == (iPad: 0, mac: 0))
+        #expect(SourceChoices.microphoneVolumes(choice: .off, gain: 1, muted: false) == (iPad: 0, mac: 0))
+    }
+
+    @Test func macSelectionMatchesChoice() {
+        #expect(DeviceChoice.mac(id: "dji").macSelection == DeviceSelection(deviceID: "dji"))
+        #expect(DeviceChoice.iPad(id: nil).macSelection == .off)   // Mac camera stops when the iPad's is used
+        #expect(DeviceChoice.off.macSelection == .off)
+    }
+
+    @Test func choicesPersistAsJSON() throws {
+        for choice in [DeviceChoice.mac(id: "x"), .iPad(id: nil), .iPad(id: "y"), .off] {
+            #expect(try JSONDecoder().decode(DeviceChoice.self, from: JSONEncoder().encode(choice)) == choice)
+        }
+    }
+}
