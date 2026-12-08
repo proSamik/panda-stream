@@ -6,6 +6,14 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		3AB005A0D8CF1EA16BA6B7EA /* StudioClock in Frameworks */ = {isa = PBXBuildFile; productRef = 0F0A1A0080E788998B49700C /* StudioClock */; };
+		8CB4F3399BE034684949095A /* StudioProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = C6CAF22727E783B6EF93DB4B /* StudioProtocol */; };
+		897CE1A5C16940733044A557 /* StudioSecurity in Frameworks */ = {isa = PBXBuildFile; productRef = EB68895ADE861A15E72D2D66 /* StudioSecurity */; };
+		550708EB2F6B1B3773FCE74C /* StudioTransport in Frameworks */ = {isa = PBXBuildFile; productRef = 5D12B825A14BF44C19AEAF40 /* StudioTransport */; };
+		F75F08B772A5E66D51222DD5 /* StudioCodec in Frameworks */ = {isa = PBXBuildFile; productRef = 23B3A78A47A4099507785E55 /* StudioCodec */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		BB7267148B6283E6509FF284 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -30,9 +38,22 @@
 		411891B64B415997788935E3 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Signing.xcconfig; path = ../../Config/Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		66EB8BD36D7D0E13E11348D9 /* Exceptions for "StudioSender" folder in "StudioSender" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 7DD610C9C8E4708876E259F4 /* StudioSender */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		6353EA08D9BA88486BE86107 /* StudioSender */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				66EB8BD36D7D0E13E11348D9 /* Exceptions for "StudioSender" folder in "StudioSender" target */,
+			);
 			path = StudioSender;
 			sourceTree = "<group>";
 		};
@@ -53,6 +74,11 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3AB005A0D8CF1EA16BA6B7EA /* StudioClock in Frameworks */,
+				8CB4F3399BE034684949095A /* StudioProtocol in Frameworks */,
+				897CE1A5C16940733044A557 /* StudioSecurity in Frameworks */,
+				550708EB2F6B1B3773FCE74C /* StudioTransport in Frameworks */,
+				F75F08B772A5E66D51222DD5 /* StudioCodec in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -130,6 +156,11 @@
 			);
 			name = StudioSender;
 			packageProductDependencies = (
+				0F0A1A0080E788998B49700C /* StudioClock */,
+				C6CAF22727E783B6EF93DB4B /* StudioProtocol */,
+				EB68895ADE861A15E72D2D66 /* StudioSecurity */,
+				5D12B825A14BF44C19AEAF40 /* StudioTransport */,
+				23B3A78A47A4099507785E55 /* StudioCodec */,
 			);
 			productName = StudioSender;
 			productReference = A4C106D9BE8023FE40235E7D /* StudioSender.app */;
@@ -214,6 +245,7 @@
 			mainGroup = B779301376B6E901804633CF;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				49EFA279B6A62181CA302046 /* XCLocalSwiftPackageReference "StudioKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 282284E0E4BAA78D63070C7E /* Products */;
@@ -418,10 +450,16 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_FILE = StudioSender/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = StudioSender;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Samik Choudhury. Licensed under AGPL-3.0.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "StudioSender sends your screen to the StudioDesk app on your iPad over your local network.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -429,7 +467,6 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).StudioSender";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -449,10 +486,16 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_FILE = StudioSender/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = StudioSender;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Samik Choudhury. Licensed under AGPL-3.0.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "StudioSender sends your screen to the StudioDesk app on your iPad over your local network.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -460,7 +503,6 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).StudioSender";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -586,6 +628,35 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		49EFA279B6A62181CA302046 /* XCLocalSwiftPackageReference "StudioKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../Packages/StudioKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0F0A1A0080E788998B49700C /* StudioClock */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioClock;
+		};
+		C6CAF22727E783B6EF93DB4B /* StudioProtocol */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioProtocol;
+		};
+		EB68895ADE861A15E72D2D66 /* StudioSecurity */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioSecurity;
+		};
+		5D12B825A14BF44C19AEAF40 /* StudioTransport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioTransport;
+		};
+		23B3A78A47A4099507785E55 /* StudioCodec */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioCodec;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 600E2745BA2EA5C2B40B21FA /* Project object */;
 }
