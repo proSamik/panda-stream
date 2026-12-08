@@ -14,7 +14,7 @@ is the command center where every input is mixed, and the final program goes out
                                                             └───────────────────────────────────────────────────────────┘
 ```
 
-- **StudioSender (macOS 14+, Apple silicon):** a menu-bar app that captures a display, a single window, or a display with chosen apps hidden. It encodes in hardware and sends. It never composites, so it stays light while you build.
+- **StudioSender (macOS 14+, Apple silicon):** a menu-bar app that captures a display, a single window, or a display with chosen apps hidden, plus the Mac's system audio. On request it also captures the Mac's camera (built-in, a USB webcam such as a DJI, or an iPhone via Continuity Camera) and microphone. It encodes in hardware and sends. It never composites, so it stays light while you build.
 - **StudioDesk (iPadOS 17+):** decodes the Mac feed and captures a UVC webcam such as the DJI Osmo Pocket in webcam mode. A Metal compositor builds the scenes (Screen, Screen + Cam, Camera, Side by Side, Be Right Back) with crossfades, click auto-zoom and a redrawn cursor. It mixes the mic and Mac audio and publishes to Twitch, YouTube or any RTMPS server.
 - **StudioKit:** the shared Swift package. It holds the wire protocol, the end-to-end security, transport, codecs and clock. The protocol is defined only here, so the two apps cannot drift apart.
 
@@ -45,7 +45,7 @@ Without a team, the Mac app is ad-hoc signed ("Sign to Run Locally"), so it stil
 ## Tests
 
 ```sh
-swift test --package-path Packages/StudioKit         # 74 tests: protocol, crypto, transport, codecs, loopback
+swift test --package-path Packages/StudioKit         # 82 tests: protocol, crypto, transport, codecs, loopback
 xcodebuild -workspace StudioDesk.xcworkspace -scheme StudioSender -destination 'platform=macOS' test
 xcodebuild -workspace StudioDesk.xcworkspace -scheme StudioDesk \
   -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)' test
@@ -77,6 +77,8 @@ Stage tags (`git tag -l 'stage-*'`) mark each tested step, so you can roll back 
 | M3 Scenes, control, privacy, audio, ABR | Built. |
 | M4 Auto-zoom + cursor | Built (click zoom, follow, idle zoom-out, cursor sprite, click pulse). Caret follow is left out because it needs the Accessibility API, which conflicts with the Mac App Store sandbox. |
 | M5 Polish | Thermal/background warnings done. WebSource overlays and local backup recording are not started. |
+| Extra: device verification | Native full-screen iPad app, flicker-free monitors, two-column studio (inputs left, program right), Follow zoom + magnifier (up to 6×), click zoom up to 5×. |
+| Extra: Mac camera + mic (protocol v2) | MacBook/DJI/iPhone camera and Mac microphone stream to the iPad. Floating pickers for screen (with thumbnails), camera and mic. Mac system audio toggle, on by default. |
 
 The **M0 hardware spikes** from the brief (DJI Pocket UVC on the iPad, its microphone, RTMPS to
 Twitch) can only be confirmed on the devices.
