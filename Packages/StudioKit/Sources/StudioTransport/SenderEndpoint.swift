@@ -364,6 +364,7 @@ public final class SenderEndpoint: @unchecked Sendable {
             if session.media !== connection {
                 session.media?.cancel()
                 session.media = connection
+                Log.transport.notice("media path ready")
                 onEvent?(.mediaPathReady)
             }
             receiveBind(on: connection) // keep-alives
@@ -372,6 +373,10 @@ public final class SenderEndpoint: @unchecked Sendable {
 
     private static func sameHost(_ media: NWConnection, _ control: ControlConnection) -> Bool {
         guard case let .hostPort(mediaHost, _) = media.endpoint, let controlHost = control.remoteHost else { return false }
-        return mediaHost == controlHost
+        let same = HostAddress.key(mediaHost) == HostAddress.key(controlHost)
+        if !same {
+            Log.transport.error("UDP bind from \(String(describing: mediaHost), privacy: .private) rejected: control is \(String(describing: controlHost), privacy: .private)")
+        }
+        return same
     }
 }
