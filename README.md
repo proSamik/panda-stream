@@ -3,16 +3,9 @@
 Turn an **iPad Pro into a live-streaming studio**. Your Mac only captures its screen; the iPad
 is the command center where every input is mixed, and the final program goes out over RTMPS.
 
-```
- ┌──────────── MacBook (Apple silicon) ────────────┐        ┌──────────────── iPad Pro (command center) ────────────────┐
- │ StudioSender (menu bar, sandboxed)              │        │ StudioDesk                                                │
- │ ScreenCaptureKit ─▶ VideoToolbox HEVC ─┐        │  UDP   │ ┌▶ HW decode ─▶ Mac layer ─┐                              │
- │ System audio ─────▶ AAC ───────────────┼─▶ 🔒 ──┼───────▶│ ├▶ AAC decode ─▶ mixer ───┐│                              │
- │ Clicks + cursor ───────────────────────┘        │  TCP   │ USB webcam (DJI) ─▶ cam ─┼┼▶ Metal compositor ─▶ H.264 ──┼─▶ RTMPS
- │ Commands ◀──────────────────────────────────────┼◀──────▶│ USB mic ─────────▶ mixer ┘│   scenes · zoom · cursor     │   Twitch
- └─────────────────────────────────────────────────┘ Bonjour│ Scene buttons, Go Live, Mac controls ───────────────────────┘   YouTube
-                                                            └───────────────────────────────────────────────────────────┘
-```
+![StudioDesk architecture: the Mac captures and encrypts, the iPad decodes, composites and streams over RTMPS](docs/images/architecture.png)
+
+<sub>Diagram source: [docs/images/architecture.excalidraw](docs/images/architecture.excalidraw). Open it at excalidraw.com to edit.</sub>
 
 - **StudioSender (macOS 14+, Apple silicon):** a menu-bar app that captures a display, a single window, or a display with chosen apps hidden, plus the Mac's system audio. On request it also captures the Mac's camera (built-in, a USB webcam such as a DJI, or an iPhone via Continuity Camera) and microphone. It encodes in hardware and sends. It never composites, so it stays light while you build.
 - **StudioDesk (iPadOS 17+):** decodes the Mac feed and captures a UVC webcam such as the DJI Osmo Pocket in webcam mode. A Metal compositor builds the scenes (Screen, Screen + Cam, Camera, Side by Side, Be Right Back) with crossfades, click auto-zoom and a redrawn cursor. It mixes the mic and Mac audio and publishes to Twitch, YouTube or any RTMPS server.
