@@ -1,0 +1,459 @@
+//
+//  StudioModel.swift
+//  StudioDesk
+//
+//  The iPad command center. Every input merges here — Mac screen, camera, audio,
+//  static layers — and one program goes out over RTMPS. Owns the 30 fps render
+//  loop, scene switching, auto-zoom, Mac control and Go Live.
+//
+
+import AVFoundation
+import MetalKit
+import Observation
+import os
+import StudioClock
+import StudioProtocol
+import StudioSecurity
+import StudioTransport
+import UIKit
+
+@MainActor
+@Observable
+final class StudioModel {
+    // MARK: Scenes
+    private(set) var scenes: [StudioScene]
+    private(set) var programSceneID: String
+    private(set) var previewSceneID: String
+    var crossfades = true
+    private var transition: (from: StudioScene, start: CFTimeInterval)?
+    static let crossfadeDuration: CFTimeInterval = 0.3
+
+    // MARK: Mac
+    private(set) var macs: [DiscoveredMac] = []
+    private(set) var macState: ReceiverState?
+    private(set) var macName: String?
+    private(set) var macSources = SourceList()
+    private(set) var senderState: SenderState = .idle
+    private(set) var roundTripMillis: Double?
+    private(set) var macFPS = 0
+    private(set) var macLossPercent = 0.0
+    private(set) var isMacPrivate = false
+    var quality: QualityPreset = .sharp1440p60
+    var zoom = ZoomSettings() { didSet { animator.settings = zoom } }
+
+    // MARK: Camera
+    private(set) var cameraName: String?
+    private(set) var cameraState: SourceState = .unavailable("Starting…")
+    private(set) var cameraFPS = 0
+
+    // MARK: Audio
+    var micGain: Float = 1 { didSet { applyAudioSettings() } }
+    var macGain: Float = 1 { didSet { applyAudioSettings() } }
+    var micMuted = false { didSet { applyAudioSettings() } }
+    var macMuted = false { didSet { applyAudioSettings() } }
+    var syncOffsetMillis = 0.0 { didSet { audio.setSyncOffset(millis: syncOffsetMillis) } }
+    private(set) var levels = AudioMixer.Levels()
+
+    // MARK: Output
+    var destination = StreamDestination() { didSet { refreshKeyState() } }
+    private(set) var hasStreamKey = false
+    private(set) var publishState: Publisher.State = .idle
+    private(set) var liveSince: Date?
+    private(set) var publishStats = Publisher.Stats()
+    private(set) var thermalState = ProcessInfo.processInfo.thermalState
+    private(set) var banner: String?
+
+    // MARK: Plumbing
+    let previewView: MTKView
+    let programView: MTKView
+    private let compositor: Compositor?
+    private let camera: CameraSource
+    private let audio = AudioMixer()
+    private let publisher = Publisher()
+    private let browser = MacBrowser()
+    private let keys: StreamKeyStore
+    private let identity: DeviceIdentity?
+    private let trust: TrustStore
+    private let isUITesting: Bool
+    private var mac: MacScreenSource?
+    private var animator = ZoomAnimator()
+    private var cursorTexture: MTLTexture?
+    private var cursorImage: CursorImage?
+    private var displayLink: CADisplayLink?
+    private var lastTick: CFTimeInterval = 0
+    private var statsTimer: Timer?
+    private var lastMacName: String? {
+        get { UserDefaults.standard.string(forKey: "lastMacName") }
+        set { UserDefaults.standard.set(newValue, forKey: "lastMacName") }
+    }
+
+    var programScene: StudioScene { scene(programSceneID) }
+    var previewScene: StudioScene { scene(previewSceneID) }
+    var isLive: Bool { publishState != .idle }
+
+    init(isUITesting: Bool = ProcessInfo.processInfo.arguments.contains("-UITesting")) {
+        self.isUITesting = isUITesting
+        let store: any SecureStore = isUITesting
+            ? InMemorySecureStore()
+            : KeychainStore(service: (Bundle.main.bundleIdentifier ?? "StudioDesk") + ".security")
+        keys = isUITesting ? StreamKeyStore(store: InMemorySecureStore()) : .standard()
+        trust = TrustStore(store: store)
+        identity = try? DeviceIdentity.loadOrCreate(in: store)
+        scenes = isUITesting ? StudioScene.builtIn : SceneStore.standard.load()
+        programSceneID = StudioScene.screenWithCamera.id
+        previewSceneID = StudioScene.cameraOnly.id
+        compositor = Compositor()
+        camera = CameraSource()
+        previewView = Self.makeMonitor(device: compositor?.device)
+        programView = Self.makeMonitor(device: compositor?.device)
+        refreshKeyState()
+        wireUp()
+    }
+
+    // MARK: - Lifecycle
+
+    func start() {
+        startRenderLoop()
+        guard !isUITesting else {
+            cameraState = .unavailable("Camera disabled in UI tests")
+            return
+        }
+        browser.start()
+        camera.start()
+        try? audio.start()
+        applyAudioSettings()
+    }
+
+    // MARK: - Scenes
+
+    /// One tap on a scene button = cut (or a 300 ms crossfade) to that scene.
+    func cut(to id: String) {
+        guard id != programSceneID, scenes.contains(where: { $0.id == id }) else { return }
+        if crossfades { transition = (programScene, CACurrentMediaTime()) }
+        previewSceneID = programSceneID
+        programSceneID = id
+    }
+
+    func setPreview(_ id: String) {
+        guard scenes.contains(where: { $0.id == id }) else { return }
+        previewSceneID = id
+    }
+
+    func resetScenes() {
+        scenes = StudioScene.builtIn
+        try? SceneStore.standard.save(scenes)
+    }
+
+    private func scene(_ id: String) -> StudioScene {
+        scenes.first { $0.id == id } ?? scenes.first ?? .screenOnly
+    }
+
+    // MARK: - Mac
+
+    func connect(to discovered: DiscoveredMac) {
+        guard let identity else { return showBanner("Keychain unavailable.") }
+        mac?.stop()
+        animator.reset()
+        lastMacName = discovered.name
+        let source = MacScreenSource(mac: discovered, identity: identity, trust: trust, deviceName: UIDevice.current.name,
+                                     callbacks: .init(
+                                         state: onMain { $0.macStateChanged($1) },
+                                         message: onMain { $0.handle($1) },
+                                         audio: { [audio] buffer, _ in audio.schedule(mac: buffer) },
+                                         roundTrip: onMain { $0.roundTripMillis = $1 }))
+        mac = source
+        macState = .connecting
+        source.start()
+    }
+
+    func disconnectMac() {
+        mac?.stop()
+        mac = nil
+        macState = nil
+        macName = nil
+    }
+
+    func confirmPairing() { mac?.session.confirmPairing() }
+
+    func select(_ selection: SourceSelection) { mac?.session.send(.selectSource(selection)) }
+    func refreshSources() { mac?.session.send(.listSources) }
+
+    func setMacPrivacy(_ enabled: Bool) {
+        isMacPrivate = enabled
+        mac?.session.send(.privacy(enabled))
+    }
+
+    func applyQuality() {
+        mac?.session.send(.setVideoConfig(quality.config))
+        mac?.session.frameInterval = 1 / Double(quality.config.fps)
+    }
+
+    private func macStateChanged(_ state: ReceiverState) {
+        macState = state
+        switch state {
+        case let .connected(name, _):
+            macName = name
+            applyQuality()
+            mac?.session.send(.listSources)
+            mac?.session.send(.start)
+        case let .disconnected(reason):
+            macName = nil
+            showBanner("Mac disconnected: \(reason)")
+        default:
+            break
+        }
+    }
+
+    private func handle(_ message: ControlMessage) {
+        switch message {
+        case let .cursor(update): animator.enqueue(update)
+        case let .click(click): animator.enqueue(click)
+        case let .cursorImage(image): loadCursor(image)
+        case let .sources(list): macSources = list
+        case let .senderState(state): senderState = state
+        case let .error(info): showBanner(info.message)
+        default: break
+        }
+    }
+
+    /// Decoded once per cursor shape change (not a hot path).
+    private func loadCursor(_ image: CursorImage) {
+        guard image.isValid, let device = compositor?.device else { return }
+        cursorImage = image
+        cursorTexture = try? MTKTextureLoader(device: device).newTexture(data: image.png, options: [.SRGB: false])
+    }
+
+    // MARK: - Audio
+
+    private func applyAudioSettings() {
+        audio.setMic(gain: micGain, muted: micMuted)
+        audio.setMac(gain: macGain, muted: macMuted)
+    }
+
+    // MARK: - Go Live
+
+    var canGoLive: Bool {
+        guard case .valid = destination.validation else { return false }
+        return hasStreamKey
+    }
+
+    func saveStreamKey(_ key: String) throws {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard StreamDestination.isPlausibleKey(trimmed) else { throw StreamKeyError.invalid }
+        try keys.save(trimmed, for: destination)
+        refreshKeyState()
+    }
+
+    func removeStreamKey() {
+        try? keys.remove(for: destination)
+        refreshKeyState()
+    }
+
+    func goLive() {
+        guard canGoLive, !isLive, let key = keys.key(for: destination) else { return }
+        liveSince = .now
+        UIApplication.shared.isIdleTimerDisabled = true
+        publisher.start(url: destination.url, key: key)
+    }
+
+    func endStream() {
+        publisher.stop()
+        liveSince = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    /// Called when the app is about to leave the foreground.
+    func willResignActive() {
+        if isLive { showBanner("Stay in StudioDesk while live — iPadOS pauses the camera and network in the background.") }
+    }
+
+    func dismissBanner() { banner = nil }
+
+    private func refreshKeyState() {
+        hasStreamKey = keys.key(for: destination) != nil
+    }
+
+    private func showBanner(_ text: String) {
+        banner = text
+    }
+
+    // MARK: - Render loop
+
+    private func startRenderLoop() {
+        guard displayLink == nil else { return }
+        let link = CADisplayLink(target: DisplayLinkTarget { [weak self] link in self?.tick(link) }, selector: #selector(DisplayLinkTarget.fire))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30)
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    private func tick(_ link: CADisplayLink) {
+        guard let compositor, let commandBuffer = compositor.makeCommandBuffer() else { return }
+        let now = link.timestamp
+        let dt = lastTick == 0 ? 1 / 30 : now - lastTick
+        lastTick = now
+
+        let macFrame = mac?.latestFrame()
+        let crop = animator.advance(displayedPTS: macFrame?.ptsMicros ?? HostClock.nowMicros(), dt: dt)
+        let overlay = makeOverlay(crop: crop, macFrame: macFrame)
+        let frames: (LayerSource) -> SourceFrame? = { [mac, camera] source in
+            switch source {
+            case .mac: mac?.latestFrame()
+            case .camera: camera.latestFrame()
+            case .content: nil
+            }
+        }
+        var progress = 1.0
+        if let transition {
+            progress = min(1, (now - transition.start) / Self.crossfadeDuration)
+            if progress >= 1 { self.transition = nil }
+        }
+
+        // Program → pooled IOSurface buffer (for the encoder) → program monitor.
+        var keepAlive: [CVMetalTexture] = []
+        let programBuffer = compositor.makeProgramBuffer()
+        if let programBuffer, let target = compositor.texture(for: programBuffer, keepAlive: &keepAlive) {
+            compositor.encode(scene: programScene, from: transition?.from, progress: progress, frames: frames,
+                              overlay: overlay, into: target, commandBuffer: commandBuffer)
+            if let drawable = programView.currentDrawable {
+                compositor.present(programBuffer, into: drawable.texture, commandBuffer: commandBuffer)
+                commandBuffer.present(drawable)
+            }
+        } else if isLive {
+            publisher.countDroppedFrame()
+        }
+        if let drawable = previewView.currentDrawable {
+            compositor.encode(scene: previewScene, from: nil, progress: 1, frames: frames, overlay: overlay,
+                              into: drawable.texture, commandBuffer: commandBuffer)
+            commandBuffer.present(drawable)
+        }
+
+        commandBuffer.retainUntilCompleted(keepAlive)
+        if isLive, let programBuffer {
+            // Hand the finished frame to the encoder once the GPU has written it.
+            let publisher = publisher
+            let frame = UncheckedSendable(value: programBuffer)
+            let pts = CMClockGetTime(CMClockGetHostTimeClock())
+            commandBuffer.addCompletedHandler { _ in publisher.append(video: frame.value, pts: pts) }
+        }
+        commandBuffer.commit()
+    }
+
+    private func makeOverlay(crop: NormalizedRect, macFrame: SourceFrame?) -> MacOverlay {
+        var overlay = MacOverlay(crop: crop, cursor: animator.cursor, cursorTexture: cursorTexture)
+        if let image = cursorImage, let macFrame, case let .connected(_, info) = macState, info.display.width > 0 {
+            // Cursor points → captured pixels, then the brief's 1.5× sprite scale.
+            let pointsWide = Double(info.display.width) / max(info.display.scale, 1)
+            let pixelsPerPoint = Double(CVPixelBufferGetWidth(macFrame.pixelBuffer)) / pointsWide
+            overlay.cursorSourceSize = CGSize(width: image.pointWidth * pixelsPerPoint * 1.5,
+                                              height: image.pointHeight * pixelsPerPoint * 1.5)
+            overlay.cursorHotspot = image.hotspot
+        }
+        let now = macFrame?.ptsMicros ?? 0
+        overlay.pulses = animator.pulses.map { pulse in
+            (pulse.position, min(1, Double(now &- pulse.startMicros) / Double(ZoomAnimator.pulseDuration)))
+        }
+        if isMacPrivate { overlay.cursor = nil; overlay.pulses = [] }
+        return overlay
+    }
+
+    // MARK: - Wiring
+
+    /// Turns a main-actor handler into a callback that media queues can call.
+    /// The model is held weakly, so sessions never keep it alive.
+    private func onMain<Value: Sendable>(_ handler: @escaping @MainActor (StudioModel, Value) -> Void) -> @Sendable (Value) -> Void {
+        let reference = WeakReference(self)
+        return { value in
+            Task { @MainActor in
+                if let model = reference.object { handler(model, value) }
+            }
+        }
+    }
+
+    private func wireUp() {
+        browser.onChange = { [weak self] macs in
+            guard let self else { return }
+            self.macs = macs
+            if mac == nil, let last = lastMacName, let match = macs.first(where: { $0.name == last }) {
+                connect(to: match)
+            }
+        }
+        camera.onChange = { [weak self] name, state in
+            self?.cameraName = name
+            self?.cameraState = state
+        }
+        publisher.onState = { [weak self] state in self?.publishState = state }
+        audio.onProgramAudio = { [publisher] buffer, time in publisher.append(audio: buffer, when: time) }
+
+        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.thermalState = ProcessInfo.processInfo.thermalState }
+        }
+        statsTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshStats() }
+        }
+    }
+
+    private func refreshStats() {
+        macFPS = mac?.takeFrameCount() ?? 0
+        cameraFPS = camera.takeFrameCount()
+        if cameraFPS > 0 { cameraState = .live }
+        levels = audio.levels
+        publishStats = publisher.stats
+    }
+
+    private static func makeMonitor(device: MTLDevice?) -> MTKView {
+        let view = MTKView(frame: CGRect(x: 0, y: 0, width: 640, height: 360), device: device)
+        view.colorPixelFormat = Compositor.pixelFormat
+        view.framebufferOnly = true
+        view.isPaused = true
+        view.enableSetNeedsDisplay = false
+        // Fixed 16:9 drawable; the layer scales it to fit whatever space the UI gives it.
+        view.autoResizeDrawable = false
+        view.drawableSize = CGSize(width: 1_280, height: 720)
+        view.contentMode = .scaleAspectFit
+        view.backgroundColor = .black
+        return view
+    }
+}
+
+enum StreamKeyError: LocalizedError {
+    case invalid
+    var errorDescription: String? { "That doesn’t look like a stream key (no spaces, up to 512 characters)." }
+}
+
+nonisolated final class WeakReference<Object: AnyObject>: @unchecked Sendable {
+    weak var object: Object?
+    init(_ object: Object) { self.object = object }
+}
+
+/// CADisplayLink needs an Objective-C target; this avoids a retain cycle with the model.
+private final class DisplayLinkTarget: NSObject {
+    private let handler: @MainActor (CADisplayLink) -> Void
+    init(handler: @escaping @MainActor (CADisplayLink) -> Void) { self.handler = handler }
+    @objc func fire(_ link: CADisplayLink) { MainActor.assumeIsolated { handler(link) } }
+}
+
+/// Mac capture quality presets sent with `setVideoConfig`.
+nonisolated enum QualityPreset: String, CaseIterable, Identifiable, Sendable {
+    case sharp1440p60
+    case balanced1080p60
+    case light1080p30
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .sharp1440p60: "1440p60 · HEVC 15 Mbps"
+        case .balanced1080p60: "1080p60 · HEVC 10 Mbps"
+        case .light1080p30: "1080p30 · HEVC 6 Mbps"
+        }
+    }
+
+    var config: VideoConfig {
+        switch self {
+        case .sharp1440p60: .default
+        case .balanced1080p60: VideoConfig(width: 1_920, height: 1_080, fps: 60, bitrate: 10_000_000, codec: .hevc)
+        case .light1080p30: VideoConfig(width: 1_920, height: 1_080, fps: 30, bitrate: 6_000_000, codec: .hevc)
+        }
+    }
+}
