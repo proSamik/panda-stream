@@ -50,6 +50,12 @@ nonisolated enum YouTubeAPI {
         }
     }
 
+    /// Errors worth retrying: the network, not YouTube, failed.
+    static func isTransient(_ error: URLError) -> Bool {
+        [.timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost,
+         .cannotFindHost, .dnsLookupFailed].contains(error.code)
+    }
+
     /// Accepts a video ID or any YouTube video/live URL.
     static func videoID(from input: String) -> String? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -81,19 +87,28 @@ nonisolated final class YouTubeChatClient: @unchecked Sendable {
     static let findAttempts = 10
     static let findRetry: Duration = .seconds(60)
     static let minimumPoll: Duration = .seconds(2)
+    static let retryDelay: Duration = .seconds(5)
+    static let maxRetryDelay: Duration = .seconds(60)
 
     private let apiKey: String
     private let handle: String
     private let videoInput: String?
+    /// Known chat of the event StudioDesk created — skips every lookup.
+    private let chatID: String?
+    /// Google sign-in: reads private and unlisted chats too, without an API key.
+    private let token: (@Sendable () async throws -> String)?
     private let onMessages: @Sendable ([ChatMessage]) -> Void
     private let onStatus: @Sendable (ChatStatus) -> Void
     private var task: Task<Void, Never>?
 
-    init(apiKey: String, handle: String, videoInput: String?, onMessages: @escaping @Sendable ([ChatMessage]) -> Void,
-         onStatus: @escaping @Sendable (ChatStatus) -> Void) {
+    init(apiKey: String, handle: String, videoInput: String?, chatID: String? = nil,
+         token: (@Sendable () async throws -> String)? = nil,
+         onMessages: @escaping @Sendable ([ChatMessage]) -> Void, onStatus: @escaping @Sendable (ChatStatus) -> Void) {
         self.apiKey = apiKey
         self.handle = handle
         self.videoInput = videoInput
+        self.chatID = chatID
+        self.token = token
         self.onMessages = onMessages
         self.onStatus = onStatus
     }
@@ -121,7 +136,8 @@ nonisolated final class YouTubeChatClient: @unchecked Sendable {
     // MARK: - Private
 
     private func findLiveChat() async throws -> String {
-        guard !apiKey.isEmpty else { throw YouTubeAPI.Failure.missingKey }
+        if let chatID, !chatID.isEmpty { return chatID }
+        guard !apiKey.isEmpty || token != nil else { throw YouTubeAPI.Failure.missingKey }
         if let input = videoInput, !input.isEmpty {
             guard let id = YouTubeAPI.videoID(from: input) else { throw YouTubeAPI.Failure.notFound("That isn’t a YouTube video link.") }
             return try await liveChatID(videoID: id)
@@ -148,11 +164,11 @@ nonisolated final class YouTubeChatClient: @unchecked Sendable {
 
     private func poll(_ chatID: String) async throws {
         var pageToken: String?
-        onStatus(.live(handle))
         while !Task.isCancelled {
             var query = ["liveChatId": chatID, "part": "snippet,authorDetails", "maxResults": "200"]
             query["pageToken"] = pageToken
             let page: YouTubeAPI.MessageList = try await get("liveChat/messages", query)
+            onStatus(.live(handle.isEmpty ? "YouTube" : handle))   // back to live after a retried network error
             pageToken = page.nextPageToken
             let messages = YouTubeAPI.messages(from: page)
             if !messages.isEmpty { onMessages(messages) }
@@ -161,11 +177,28 @@ nonisolated final class YouTubeChatClient: @unchecked Sendable {
         }
     }
 
+    /// Network hiccups (Wi-Fi drop, timeout) are retried with backoff instead of ending the chat;
+    /// YouTube API errors (quota, bad key) still stop it with their message.
     private func get<T: Decodable>(_ path: String, _ query: [String: String]) async throws -> T {
+        var delay = Self.retryDelay
+        while true {
+            do {
+                return try await request(path, query)
+            } catch let error as URLError where YouTubeAPI.isTransient(error) {
+                onStatus(.waiting("YouTube chat connection lost — retrying in \(Int(delay.components.seconds)) s"))
+                try await Task.sleep(for: delay)
+                delay = min(delay * 2, Self.maxRetryDelay)
+            }
+        }
+    }
+
+    private func request<T: Decodable>(_ path: String, _ query: [String: String]) async throws -> T {
         var components = URLComponents(url: YouTubeAPI.base.appending(path: path), resolvingAgainstBaseURL: false)!
-        components.queryItems = (query.merging(["key": apiKey]) { $1 }).map { URLQueryItem(name: $0.key, value: $0.value) }
+        let auth = token == nil ? ["key": apiKey] : [:]
+        components.queryItems = (query.merging(auth) { $1 }).map { URLQueryItem(name: $0.key, value: $0.value) }
         var request = URLRequest(url: components.url!)
         request.setValue(Bundle.main.bundleIdentifier, forHTTPHeaderField: "X-Ios-Bundle-Identifier")
+        if let token { request.setValue("Bearer " + (try await token()), forHTTPHeaderField: "Authorization") }
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
             let body = try? YouTubeAPI.decoder().decode(YouTubeAPI.ErrorBody.self, from: data)
