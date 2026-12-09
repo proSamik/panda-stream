@@ -4,6 +4,8 @@
   <a href="https://github.com/proSamik/studiodesk/stargazers"><img src="https://img.shields.io/github/stars/proSamik/studiodesk?style=social&label=Star%20this%20repo" alt="Star this repo on GitHub"></a>
   &nbsp;
   <img src="https://visitor-badge.laobi.icu/badge?page_id=proSamik.studiodesk&left_text=Page%20views" alt="Page views">
+  &nbsp;
+  <a href="https://github.com/sponsors/prosamik"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
 </p>
 
 # StudioDesk
@@ -135,6 +137,11 @@ Stage tags (`git tag -l 'stage-*'`) mark each tested step, so you can roll back 
 
 The **M0 hardware spikes** from the brief (DJI Pocket UVC on the iPad, its microphone, RTMPS to
 Twitch) can only be confirmed on the devices.
+
+## Sponsor
+
+StudioDesk is free and open source. If it saves you time, please consider
+[sponsoring me on GitHub](https://github.com/sponsors/prosamik). It keeps the project going.
 
 ## License
 
