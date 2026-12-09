@@ -106,6 +106,22 @@ final class StudioModel {
     /// This app's memory footprint and CPU, refreshed every second (Settings ▸ Diagnostics).
     private(set) var resources = ResourceMonitor.Sample(memoryMB: 0, cpuPercent: 0)
     private(set) var banner: String?
+    /// Optional Google sign-in: creates the YouTube live event, confirms YouTube receives the
+    /// stream and reads its chat.
+    let youtubeAccount: YouTubeAccount
+    /// What YouTube reports while live; nil when not streaming to YouTube or not signed in.
+    private(set) var youtubeIngest: IngestStatus?
+    /// The YouTube event viewers watch (link, chat) — created or reused on Go Live.
+    private(set) var youtubeEvent: YouTubeEvent?
+    /// Set while the event is being prepared, or with the reason it couldn't be.
+    private(set) var youtubeEventProblem: String?
+    private(set) var isPreparingYouTubeEvent = false
+    /// Title and visibility of events StudioDesk creates.
+    var youtubeEventSettings = YouTubeEventSettings() {
+        didSet { Self.youtubeEventPreference.save(youtubeEventSettings) }
+    }
+    private static let youtubeEventPreference = StoredPreference<YouTubeEventSettings>(key: "youtubeEvent.v1")
+    private var goLiveTask: Task<Void, Never>?
 
     // MARK: Live chat (streamer only, never in the program)
     let chat: LiveChat
@@ -122,6 +138,7 @@ final class StudioModel {
     private let publisher = Publisher()
     private let browser = MacBrowser()
     private let keys: StreamKeyStore
+    private var ingestMonitor: YouTubeIngestMonitor?
     private let identity: DeviceIdentity?
     private let trust: TrustStore
     private let isUITesting: Bool
@@ -133,6 +150,10 @@ final class StudioModel {
     private var userDisconnected = false
     private var displayLink: CADisplayLink?
     private var lastTick: CFTimeInterval = 0
+    /// Agent (MCP) requests for a picture of the next program frame.
+    private var snapshotWaiters: [UUID: (width: Int, done: CheckedContinuation<Data?, Never>)] = [:]
+    /// MCP endpoint for AI agents; created in `start()`, off until enabled in Settings.
+    private(set) var agent: StudioAgent?
     private var statsTimer: Timer?
     private var lastMacName: String? {
         get { UserDefaults.standard.string(forKey: "lastMacName") }
@@ -141,6 +162,8 @@ final class StudioModel {
 
     var programScene: StudioScene { scene(programSceneID) }
     var isLive: Bool { publishState != .idle }
+    /// From tapping Go Live until End — includes preparing the YouTube event and connecting.
+    var isOnAir: Bool { liveSince != nil || isLive }
 
     var isPairing: Bool {
         if case .pairing = macState { true } else { false }
@@ -204,6 +227,10 @@ final class StudioModel {
         trust = TrustStore(store: store)
         chat = LiveChat(keychain: isUITesting ? InMemorySecureStore()
                                               : KeychainStore(service: (Bundle.main.bundleIdentifier ?? "StudioDesk") + ".chat"))
+        youtubeAccount = YouTubeAccount(
+            keychain: isUITesting ? InMemorySecureStore()
+                                  : KeychainStore(service: (Bundle.main.bundleIdentifier ?? "StudioDesk") + ".google"),
+            clientID: isUITesting ? nil : Bundle.main.infoDictionary?["StudioDeskGoogleClientID"] as? String)
         identity = try? DeviceIdentity.loadOrCreate(in: store)
         scenes = isUITesting ? StudioScene.builtIn : SceneStore.standard.load()
         programSceneID = StudioScene.screenWithCamera.id
@@ -213,6 +240,7 @@ final class StudioModel {
         cameraView = MetalLayerView(device: compositor?.device, drawableSize: CGSize(width: 960, height: 540))
         programView = MetalLayerView(device: compositor?.device)
         destination = Self.destinationPreference.load() ?? destination
+        youtubeEventSettings = Self.youtubeEventPreference.load() ?? youtubeEventSettings
         if !isUITesting { seedLocalStreamKey() }
         refreshKeyState()
         zoom = Self.zoomPreference.load() ?? zoom
@@ -227,6 +255,11 @@ final class StudioModel {
 
     func start() {
         startRenderLoop()
+        if agent == nil {
+            agent = StudioAgent(model: self, keychain: isUITesting
+                ? InMemorySecureStore()
+                : KeychainStore(service: (Bundle.main.bundleIdentifier ?? "StudioDesk") + ".agent"))
+        }
         guard !isUITesting else {
             iPadCameraState = .unavailable("Camera disabled in UI tests")
             return
@@ -526,17 +559,92 @@ final class StudioModel {
     }
 
     func goLive() {
-        guard canGoLive, !isLive, let key = keys.key(for: destination) else { return }
+        guard canGoLive, !isOnAir, let key = keys.key(for: destination) else { return }
         liveSince = .now
         UIApplication.shared.isIdleTimerDisabled = true
-        publisher.start(url: destination.url, key: key)
         if !chat.isRunning { chat.start() }   // comments appear as soon as the stream is up
+        youtubeEvent = nil
+        youtubeEventProblem = nil
+        let url = destination.url
+        guard destination.platform == .youtube, youtubeAccount.canManageEvents else {
+            if destination.platform == .youtube, youtubeAccount.isSignedIn {
+                youtubeEventProblem = YouTubeEvents.Failure.needsPermission.errorDescription
+            }
+            publisher.start(url: url, key: key)
+            checkYouTubeIngest()
+            return
+        }
+        // Like OBS with a connected account: make sure an event is waiting for the video first,
+        // so YouTube starts it the moment video arrives. If that fails, stream anyway and say why.
+        isPreparingYouTubeEvent = true
+        let events = youtubeEvents
+        let settings = youtubeEventSettings
+        goLiveTask = Task { [weak self] in
+            var event: YouTubeEvent?
+            var problem: String?
+            do { event = try await events.prepare(key: key, settings: settings) } catch { problem = error.localizedDescription }
+            guard let self, !Task.isCancelled, liveSince != nil else { return }
+            isPreparingYouTubeEvent = false
+            youtubeEvent = event
+            youtubeEventProblem = problem
+            publisher.start(url: url, key: key)
+            checkYouTubeIngest()
+            if let event {
+                let account = youtubeAccount
+                chat.connectYouTube(to: event) { try await account.validAccessToken() }
+            }
+        }
+    }
+
+    /// Checks a stream key against the signed-in YouTube channel (Settings, after saving a key).
+    func checkYouTubeKey() async -> Result<String, Error> {
+        guard let key = keys.key(for: StreamDestination(platform: .youtube)) else {
+            return .failure(YouTubeEvents.Failure.api("No YouTube stream key saved."))
+        }
+        do {
+            guard let stream = try await youtubeEvents.stream(forKey: key) else { return .failure(YouTubeEvents.Failure.keyNotOnAccount) }
+            return .success(stream.title)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private var youtubeEvents: YouTubeEvents {
+        let account = youtubeAccount
+        return YouTubeEvents { force in try await account.validAccessToken(forceRefresh: force) }
     }
 
     func endStream() {
+        goLiveTask?.cancel()
+        goLiveTask = nil
+        isPreparingYouTubeEvent = false
         publisher.stop()
+        if let event = youtubeEvent, youtubeAccount.canManageEvents {
+            let events = youtubeEvents
+            Task { try? await events.end(id: event.id) }
+        }
+        ingestMonitor?.stop()
+        ingestMonitor = nil
+        youtubeIngest = nil
         liveSince = nil
         UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    /// While live on YouTube and signed in with Google, asks YouTube whether it receives the stream.
+    /// Also called after signing in mid-stream.
+    func checkYouTubeIngest() {
+        ingestMonitor?.stop()
+        ingestMonitor = nil
+        youtubeIngest = nil
+        // `isOnAir`, not `isLive`: goLive() calls this before the publisher has reported its state.
+        guard isOnAir, destination.platform == .youtube, youtubeAccount.isSignedIn,
+              let key = keys.key(for: destination) else { return }
+        let account = youtubeAccount
+        let monitor = YouTubeIngestMonitor(streamKey: key,
+                                           token: { force in try await account.validAccessToken(forceRefresh: force) },
+                                           onStatus: onMain { $0.youtubeIngest = $1 })
+        ingestMonitor = monitor
+        monitor.start()
     }
 
     /// Called when the app is about to leave the foreground.
@@ -545,6 +653,22 @@ final class StudioModel {
     }
 
     func dismissBanner() { banner = nil }
+
+    /// A note from a connected AI agent, shown to the streamer only.
+    func showAgentMessage(_ text: String) { showBanner("Agent: " + text) }
+
+    /// JPEG of the next program frame, at most `maxWidth` wide; nil if none renders within 2 s
+    /// (the render loop stops while the app is in the background).
+    func programSnapshot(maxWidth: Int) async -> Data? {
+        let id = UUID()
+        return await withCheckedContinuation { continuation in
+            snapshotWaiters[id] = (maxWidth, continuation)
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                self?.snapshotWaiters.removeValue(forKey: id)?.done.resume(returning: nil)
+            }
+        }
+    }
 
     private func refreshKeyState() {
         hasStreamKey = keys.key(for: destination) != nil
@@ -611,6 +735,16 @@ final class StudioModel {
             commandBuffer.present(drawable)
         }
 
+        if !snapshotWaiters.isEmpty, let programBuffer {
+            let waiters = snapshotWaiters.values.map { UncheckedSendable(value: $0) }
+            snapshotWaiters.removeAll()
+            let frame = UncheckedSendable(value: programBuffer)
+            commandBuffer.addCompletedHandler { _ in
+                for waiter in waiters {
+                    waiter.value.done.resume(returning: ProgramSnapshot.jpeg(frame.value, maxWidth: waiter.value.width))
+                }
+            }
+        }
         commandBuffer.retainUntilCompleted(keepAlive)
         if isLive, let programBuffer {
             // Hand the finished frame to the encoder once the GPU has written it.
