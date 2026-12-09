@@ -108,8 +108,8 @@ struct CameraPicker: View {
     var body: some View {
         DevicePickerList(title: "Camera", identifier: "cameraPicker",
                          mac: model.macDevices.cameras.map { ($0.id, $0.name, $0.kind.symbol(isCamera: true)) },
-                         iPad: model.iPadCameras.map { ($0.id, $0.name, "ipad") },
-                         choice: model.cameraChoice, choose: model.chooseCamera)
+                         iPad: { model.iPadCameras.map { ($0.id, $0.name, "ipad") } },
+                         choice: model.cameraChoice, choose: model.chooseCamera, refresh: model.refreshDevices)
     }
 }
 
@@ -122,8 +122,8 @@ struct MicrophonePicker: View {
         @Bindable var model = model
         DevicePickerList(title: "Microphone", identifier: "micPicker",
                          mac: model.macDevices.microphones.map { ($0.id, $0.name, $0.kind.symbol(isCamera: false)) },
-                         iPad: model.iPadMicrophones.map { ($0.id, $0.name, "ipad") },
-                         choice: model.micChoice, choose: model.chooseMicrophone) {
+                         iPad: { model.iPadMicrophones.map { ($0.id, $0.name, "ipad") } },
+                         choice: model.micChoice, choose: model.chooseMicrophone, refresh: model.refreshDevices) {
             Section {
                 Toggle("Mac system audio", isOn: $model.macSystemAudio)
                     .accessibilityIdentifier("macSystemAudioToggle")
@@ -143,20 +143,27 @@ private struct DevicePickerList<Extra: View>: View {
     let title: String
     let identifier: String
     let mac: [Device]
-    let iPad: [Device]
+    /// Read on every redraw, so Refresh picks up newly connected iPad devices.
+    let iPad: () -> [Device]
     let choice: DeviceChoice?
     let choose: (DeviceChoice) -> Void
+    /// Re-lists devices (plugged in or removed since the picker opened).
+    let refresh: () -> Void
     @ViewBuilder var extra: () -> Extra
     @Environment(\.dismiss) private var dismiss
+    /// Bumped by Refresh so iPad devices (not observable) are read again.
+    @State private var generation = 0
 
-    init(title: String, identifier: String, mac: [Device], iPad: [Device], choice: DeviceChoice?,
-         choose: @escaping (DeviceChoice) -> Void, @ViewBuilder extra: @escaping () -> Extra = { EmptyView() }) {
+    init(title: String, identifier: String, mac: [Device], iPad: @escaping () -> [Device], choice: DeviceChoice?,
+         choose: @escaping (DeviceChoice) -> Void, refresh: @escaping () -> Void,
+         @ViewBuilder extra: @escaping () -> Extra = { EmptyView() }) {
         self.title = title
         self.identifier = identifier
         self.mac = mac
         self.iPad = iPad
         self.choice = choice
         self.choose = choose
+        self.refresh = refresh
         self.extra = extra
     }
 
@@ -178,7 +185,7 @@ private struct DevicePickerList<Extra: View>: View {
                     PickerRow(name: "Automatic", symbol: "wand.and.stars", isSelected: choice == .iPad(id: nil)) {
                         choose(.iPad(id: nil))
                     }
-                    ForEach(iPad, id: \.id) { device in
+                    ForEach(iPad(), id: \.id) { device in
                         PickerRow(name: device.name, symbol: device.symbol, isSelected: choice == .iPad(id: device.id)) {
                             choose(.iPad(id: device.id))
                         }
@@ -190,8 +197,16 @@ private struct DevicePickerList<Extra: View>: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() }.accessibilityIdentifier("donePicker") }
+            .id(generation)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Refresh", systemImage: "arrow.clockwise") { refresh(); generation += 1 }
+                        .accessibilityIdentifier("refreshDevices")
+                    Button("Done") { dismiss() }.accessibilityIdentifier("donePicker")
+                }
+            }
         }
+        .onAppear(perform: refresh)
         .frame(minWidth: 360, minHeight: 440)
         .accessibilityIdentifier(identifier)
     }
