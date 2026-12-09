@@ -2,7 +2,7 @@
 //  SettingsView.swift
 //  StudioDesk
 //
-//  Streaming destination and key (Keychain), audio sync and transitions.
+//  YouTube sign-in and stream key first, then destination, Mac, chat, audio and scenes.
 //
 
 import PhotosUI
@@ -22,28 +22,17 @@ struct SettingsView: View {
         let brbPickerTitle = model.beRightBackImage == nil ? "Choose a Be Right Back picture…" : "Change the Be Right Back picture…"
         NavigationStack {
             Form {
-                MacSettingsSections()
-
-                Section {
-                    Picker("Platform", selection: $model.destination.platform) {
-                        ForEach(StreamDestination.Platform.allCases) { Text($0.title).tag($0) }
-                    }
-                    .accessibilityIdentifier("platformPicker")
-                    if model.destination.platform == .custom {
-                        TextField("rtmps://server/app", text: $model.destination.customURL)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                    } else {
-                        LabeledContent("Server", value: model.destination.url)
-                    }
-                    validationLabel
-                } header: {
-                    Text("Destination")
+                if model.destination.platform == .youtube, model.youtubeAccount.isAvailable {
+                    YouTubeAccountSection()
                 }
 
                 Section {
                     if model.hasStreamKey {
                         Label("Stream key saved in Keychain", systemImage: "key.fill")
                             .accessibilityIdentifier("streamKeySaved")
+                        if model.destination.platform == .youtube, model.youtubeAccount.isAvailable {
+                            YouTubeKeyCheck()
+                        }
                         Button("Remove Stream Key", role: .destructive) { model.removeStreamKey() }
                     } else {
                         SecureField("Stream key", text: $keyDraft)
@@ -62,8 +51,26 @@ struct SettingsView: View {
                         HelpButton(title: "Where do I find my stream key?", identifier: "streamKeyHelp") { StreamKeyHelp() }
                     }
                 } footer: {
-                    Text("Your key is stored only in this iPad's Keychain and is sent only to the server above.")
+                    Text("Your key is stored only in this iPad's Keychain and is sent only to the server under Destination.")
                 }
+
+                Section {
+                    Picker("Platform", selection: $model.destination.platform) {
+                        ForEach(StreamDestination.Platform.allCases) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("platformPicker")
+                    if model.destination.platform == .custom {
+                        TextField("rtmps://server/app", text: $model.destination.customURL)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    } else {
+                        LabeledContent("Server", value: model.destination.url)
+                    }
+                    validationLabel
+                } header: {
+                    Text("Destination")
+                }
+
+                MacSettingsSections()
 
                 liveChatSection
 
@@ -92,11 +99,13 @@ struct SettingsView: View {
                 }
                 .onChange(of: brbPhoto) { _, item in loadBeRightBack(item) }
 
+                if let agent = model.agent { AgentSection(agent: agent) }
+
                 DiagnosticsSection()
 
                 Section("About") {
                     LabeledContent("License", value: "GNU AGPL-3.0")
-                    Text("StudioDesk is open source. No analytics, no tracking, no accounts.")
+                    Text("StudioDesk is open source. No analytics, no tracking. Google sign-in is optional. It only checks your stream and creates, chats in and ends your YouTube live events.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
