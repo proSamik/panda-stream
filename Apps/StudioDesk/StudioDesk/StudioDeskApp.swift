@@ -20,7 +20,7 @@ struct StudioDeskApp: App {
                 .task { model.start() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { model.willResignActive() }
+            if phase == .active { model.agent?.resume() } else { model.willResignActive() }
         }
     }
 }
