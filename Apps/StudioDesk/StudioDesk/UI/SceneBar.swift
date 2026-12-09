@@ -2,7 +2,7 @@
 //  SceneBar.swift
 //  StudioDesk
 //
-//  Large scene buttons: tap = cut (or crossfade) to Program.
+//  Compact scene buttons: tap = cut (or crossfade) to Program.
 //
 
 import SwiftUI
@@ -36,13 +36,17 @@ private struct SceneButton: View {
     let compact: Bool
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: scene.symbol).font(compact ? .title3 : .largeTitle)
+        VStack(spacing: 6) {
+            Image(systemName: scene.symbol).font(compact ? .title3 : .title2)
             if !compact {
-                Text(scene.name).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                // Long names wrap to a second line instead of touching the edges.
+                Text(scene.name).font(.headline).multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(minWidth: compact ? 44 : 120, maxWidth: .infinity, minHeight: compact ? 40 : 84, maxHeight: compact ? 44 : 200)
+        .padding(.horizontal, compact ? 0 : 12)
+        .padding(.vertical, compact ? 0 : 10)
+        .frame(minWidth: compact ? 44 : 110, maxWidth: .infinity, minHeight: compact ? 40 : 76, maxHeight: compact ? 44 : 96)
         .accessibilityLabel(scene.name)
         .background(isProgram ? Color.red.opacity(0.85) : Color.secondary.opacity(0.15),
                     in: RoundedRectangle(cornerRadius: 14))
