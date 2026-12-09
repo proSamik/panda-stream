@@ -66,6 +66,18 @@ final class LiveChat {
         }
     }
 
+    /// YouTube chat of the event StudioDesk created on Go Live: no search, works for unlisted and
+    /// private streams, read with the Google sign-in.
+    func connectYouTube(to event: YouTubeEvent, token: @escaping @Sendable () async throws -> String) {
+        youtube?.stop()
+        isRunning = true
+        let client = YouTubeChatClient(apiKey: "", handle: "", videoInput: event.id, chatID: event.liveChatID, token: token,
+                                       onMessages: onMain { $0.log.append($1) },
+                                       onStatus: onMain { $0.youtubeStatus = $1 })
+        youtube = client
+        client.start()
+    }
+
     func stop() {
         twitch?.stop()
         youtube?.stop()
