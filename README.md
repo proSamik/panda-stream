@@ -138,6 +138,12 @@ Stage tags (`git tag -l 'stage-*'`) mark each tested step, so you can roll back 
 The **M0 hardware spikes** from the brief (DJI Pocket UVC on the iPad, its microphone, RTMPS to
 Twitch) can only be confirmed on the devices.
 
+## Related project
+
+**[Device Mirroring](https://github.com/proSamik/device-mirroring)** mirrors your iPhone or iPad to your Mac over a
+direct peer-to-peer link, lets you control it with the mouse and keyboard, turns its camera into a Mac webcam, and lets
+AI agents see and control it through a built-in MCP server. Same author, same open-source license.
+
 ## Sponsor
 
 StudioDesk is free and open source. If it saves you time, please consider
