@@ -5,7 +5,7 @@
 //  Created by Samik Choudhury on 08/12/26.
 //
 //  Studio layout. Landscape: inputs on the left (Mac screen, camera, audio), the Stream
-//  Preview, scene buttons and chat on the right. Portrait: Stream Preview (and chat) first,
+//  Preview and scene buttons on the right; with chat open, chat takes the right side. Portrait: Stream Preview (and chat) first,
 //  then inputs, scenes, audio. Go Live is always in the top bar.
 //
 
@@ -45,36 +45,57 @@ struct ContentView: View {
         }
     }
 
-    /// Landscape: inputs on the left (2/5); on the right the Stream Preview, scene buttons,
-    /// and — when open — the live chat underneath.
+    /// Landscape without chat: narrow inputs column (25–35 %) so the Stream Preview and scene
+    /// buttons get most of the width and height.
+    /// With chat: the Stream Preview, small scene buttons, both inputs side by side and audio
+    /// share the left column, sized so they fill the height; chat takes the rest, full height.
     private func landscape(width: CGFloat, height: CGFloat) -> some View {
         let spacing: CGFloat = 16
         return HStack(alignment: .top, spacing: spacing) {
-            VStack(alignment: .leading, spacing: 12) {
-                macSource
-                cameraSource
-                AudioStrips()
-            }
-            .frame(width: (width - spacing) * 0.4)
             if model.showsChat {
-                // Chat gets 70 % of the column; preview and small scene icons share the rest.
-                VStack(alignment: .leading, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        program
-                        SceneBar(compact: true)
+                VStack(alignment: .leading, spacing: 12) {
+                    program
+                    SceneBar(compact: true)
+                    HStack(alignment: .top, spacing: spacing) {
+                        macSource
+                        cameraSource
                     }
-                    .frame(height: height * 0.3 - 10)
-                    ChatPanel().frame(height: height * 0.7)
+                    AudioStrips()
                 }
-                .frame(maxWidth: .infinity)
+                .frame(width: Self.chatLeftWidth(width: width, height: height, spacing: spacing))
+                ChatPanel().frame(maxHeight: .infinity)
             } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    macSource
+                    cameraSource
+                    AudioStrips()
+                }
+                .frame(width: width - spacing - Self.previewWidth(width: width, height: height, spacing: spacing))
                 VStack(alignment: .leading, spacing: 16) {
                     program
-                    SceneBar().frame(maxHeight: .infinity, alignment: .top)
+                    SceneBar()
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
+    }
+
+    /// Without chat: the widest Stream Preview whose 16:9 picture, title and scene buttons
+    /// (≈ 26 + 16 + 96) fit `height`; it takes 65–75 % of the width.
+    static func previewWidth(width: CGFloat, height: CGFloat, spacing: CGFloat) -> CGFloat {
+        let fitting = (height - 138) * 16 / 9
+        return min(max(fitting, (width - spacing) * 0.65), (width - spacing) * 0.75)
+    }
+
+    /// Widest left column (with chat open) whose 16:9 preview, scene icons, two side-by-side
+    /// inputs and audio still fit `height`; between 45 % and 62 % of the width.
+    static func chatLeftWidth(width: CGFloat, height: CGFloat, spacing: CGFloat) -> CGFloat {
+        // Height = preview (w·9/16 + title) + scene icons + inputs ((w − spacing)/2·9/16 + title + chip)
+        //          + audio + gaps. Fixed parts ≈ 26 + 44 + 26 + 40 + 50 + 4·12.
+        let fixed: CGFloat = 234
+        let perWidth: CGFloat = 9 / 16 + 9 / 32
+        let fitting = (height - fixed + spacing * 9 / 32) / perWidth
+        return min(max(fitting, (width - spacing) * 0.45), (width - spacing) * 0.62)
     }
 
     /// Portrait: the Stream Preview first, then the inputs side by side, scene buttons, audio.
