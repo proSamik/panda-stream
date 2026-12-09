@@ -13,6 +13,8 @@
 Turn an **iPad Pro into a live-streaming studio**. Your Mac only captures its screen; the iPad
 is the command center where every input is mixed, and the final program goes out over RTMPS.
 
+> Want to mirror and control your iPhone or iPad from the Mac instead? See [Device Mirroring](https://github.com/proSamik/device-mirroring).
+
 ![StudioDesk architecture: the Mac captures and encrypts, the iPad decodes, composites and streams over RTMPS](docs/images/architecture.png)
 
 <sub>Diagram source: [docs/images/architecture.excalidraw](docs/images/architecture.excalidraw). Open it at excalidraw.com to edit.</sub>
