@@ -387,6 +387,9 @@ final class StudioModel {
     }
     func refreshSources() { mac?.session.send(.listSources) }
 
+    /// Asks the Mac for its cameras and microphones again; iPad devices are read fresh on every redraw.
+    func refreshDevices() { mac?.session.send(.listDevices) }
+
     func setMacPrivacy(_ enabled: Bool) {
         isMacPrivate = enabled
         mac?.session.send(.privacy(enabled))
