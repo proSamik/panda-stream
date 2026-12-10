@@ -1,6 +1,6 @@
 # Security Policy
 
-StudioDesk streams your Mac's screen to your iPad. We treat that as sensitive data.
+Panda Stream streams your Mac's screen to your iPad. We treat that as sensitive data.
 
 ## Reporting a vulnerability
 
