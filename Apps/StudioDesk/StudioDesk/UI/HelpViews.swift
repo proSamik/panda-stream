@@ -30,6 +30,7 @@ struct HelpButton<Content: View>: View {
             .padding(20)
             .frame(width: 400)
             .textCase(nil)
+            .solidPopoverBackground()
         }
     }
 }
