@@ -53,7 +53,7 @@ final class StudioAgent {
     var url: String? { addresses.first.map { "http://\($0):\(Self.port)\(MCPRouter.path)" } }
 
     var claudeCommand: String? {
-        url.map { "claude mcp add --transport http studiodesk \($0) --header \"Authorization: Bearer \(token)\"" }
+        url.map { "claude mcp add --transport http panda-stream \($0) --header \"Authorization: Bearer \(token)\"" }
     }
 
     /// Replaces the token; agents using the old one are locked out.
@@ -115,10 +115,10 @@ final class StudioAgent {
     private func makeRouter() -> MCPRouter {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let agent = WeakReference(self)
-        return MCPRouter(name: "studiodesk", title: "StudioDesk (iPad)", version: version,
+        return MCPRouter(name: "panda-stream", title: "Panda Stream (iPad)", version: version,
                          instructions: Self.instructions, tools: Self.tools, token: token,
                          call: { name, arguments in
-                             await MainActor.run { agent.object }?.run(name, arguments) ?? .failure("StudioDesk isn't running.")
+                             await MainActor.run { agent.object }?.run(name, arguments) ?? .failure("Panda Stream isn't running.")
                          },
                          onConnect: { name in await MainActor.run { agent.object?.client = name } })
     }
@@ -126,7 +126,7 @@ final class StudioAgent {
     // MARK: - Tools
 
     nonisolated static let instructions = """
-    You control StudioDesk, a live-streaming studio running on the user's iPad. It mixes the user's Mac screen, \
+    You control Panda Stream, a live-streaming studio running on the user's iPad. It mixes the user's Mac screen, \
     a camera and audio into one program and streams it to YouTube, Twitch or a custom RTMP server.
     Start with get_status. Look at the program with view_program before and after you change scenes.
     go_live and end_stream start and stop a real public broadcast: only call them when the user asked you to. \
@@ -156,7 +156,7 @@ final class StudioAgent {
     ]
 
     private func run(_ name: String, _ arguments: Data) async -> MCPToolResult {
-        guard let model else { return .failure("StudioDesk isn't ready.") }
+        guard let model else { return .failure("Panda Stream isn't ready.") }
         let a = (try? JSONSerialization.jsonObject(with: arguments)) as? [String: Any] ?? [:]
         lastAction = name.replacingOccurrences(of: "_", with: " ")
         switch name {
@@ -197,7 +197,7 @@ final class StudioAgent {
         case "view_program":
             let width = min(max(a["width"] as? Int ?? 960, 160), 1920)
             guard let jpeg = await model.programSnapshot(maxWidth: width) else {
-                return .failure("No program frame. StudioDesk must be open on the iPad screen.")
+                return .failure("No program frame. Panda Stream must be open on the iPad screen.")
             }
             return MCPToolResult(items: [.image(jpeg, mime: "image/jpeg")])
         case "show_message":
