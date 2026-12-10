@@ -123,7 +123,7 @@ struct YouTubeIngestBadge: View {
         switch status {
         case .checking: "Checking YouTube…"
         case .waiting: "YouTube: waiting for video"
-        case .receiving(.bad): "LIVE · poor connection"
+        case .receiving(.bad): "LIVE, poor connection"
         case .receiving: "LIVE on YouTube"
         case .otherAccount: "Key not on this Google account"
         case .failed: "YouTube check failed"
