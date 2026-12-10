@@ -6,6 +6,7 @@
 //
 
 import PhotosUI
+import StudioAppearance
 import SwiftUI
 
 struct SettingsView: View {
@@ -16,6 +17,7 @@ struct SettingsView: View {
     @State private var youtubeKeyDraft = ""
     @State private var brbPhoto: PhotosPickerItem?
     @State private var brbError: String?
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
 
     var body: some View {
         @Bindable var model = model
@@ -98,6 +100,14 @@ struct SettingsView: View {
                     Text("Tip: in Screen + Cam, drag the camera on the Stream Preview to move it.")
                 }
                 .onChange(of: brbPhoto) { _, item in loadBeRightBack(item) }
+
+                Section("Appearance") {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("appearancePicker")
+                }
 
                 if let agent = model.agent { AgentSection(agent: agent) }
 
