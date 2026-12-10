@@ -55,7 +55,7 @@ struct AudioStrips: View {
             HStack(spacing: 16) { strips($model) }
             VStack(alignment: .leading, spacing: 8) { strips($model) }
         }
-        .popover(isPresented: $showingPicker) { MicrophonePicker().environment(model) }
+        .popover(isPresented: $showingPicker) { MicrophonePicker().environment(model).solidPopoverBackground() }
     }
 
     @ViewBuilder private func strips(_ model: Bindable<StudioModel>) -> some View {
@@ -115,6 +115,7 @@ private struct AudioStrip: View {
                     .frame(minWidth: 60, maxWidth: 120)
             }
             Slider(value: $gain, in: 0 ... 2)
+                .tint(.accentColor)
                 .frame(minWidth: 70, maxWidth: 120)
                 .accessibilityLabel("\(title) gain")
         }
