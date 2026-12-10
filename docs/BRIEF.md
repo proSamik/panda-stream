@@ -1,10 +1,10 @@
-# StudioDesk — Build Brief (Mac sender + iPad compositor)
+# Panda Stream — Build Brief (Mac sender + iPad compositor)
 
-Dec 8, 2026 · @Sandeep Mishra
+Dec 8, 2026, @Sandeep Mishra
 
 ## Overview
 
-StudioDesk turns an iPad Pro M4 into a live-streaming studio, so the MacBook used for development does not have to stream. One Swift monorepo holds two native apps: **StudioSender** (macOS) captures the Mac screen and sends it to the iPad, and **StudioDesk** (iPadOS) composites the Mac screen with a DJI Osmo Pocket 4 webcam and publishes the result to RTMPS.
+Panda Stream turns an iPad Pro M4 into a live-streaming studio, so the MacBook used for development does not have to stream. One Swift monorepo holds two native apps: **Panda Stream Sender** (macOS, target `StudioSender`) captures the Mac screen and sends it to the iPad, and **Panda Stream** (iPadOS, target `StudioDesk`) composites the Mac screen with a DJI Osmo Pocket 4 webcam and publishes the result to RTMPS.
 
 **Problem.** Running OBS and builds together on a 24 GB MacBook Air overloads it. The sender must use under 250 MB of RAM and under 10% CPU. All compositing and the final encode move to the iPad.
 
@@ -39,7 +39,7 @@ StudioDesk turns an iPad Pro M4 into a live-streaming studio, so the MacBook use
 One Git repo holds one Xcode workspace with two app targets and a local Swift package that both apps import. The protocol lives only in the package, so the sender and receiver cannot drift apart.
 
 ```
-studiodesk/
+panda-stream/
 ├─ StudioDesk.xcworkspace
 ├─ Packages/
 │  └─ StudioKit/                 # shared Swift package (macOS 14+, iPadOS 17+)
@@ -130,9 +130,9 @@ Each message is a 4-byte big-endian length, then UTF-8 JSON of one `Codable` enu
 
 Clicks, cursor moves and frames all carry the Mac's own `ptsMicros`, so the iPad lines them up exactly without syncing clocks. `ping` is only used to show measured latency.
 
-## Mac sender (StudioSender)
+## Mac sender (Panda Stream Sender)
 
-StudioSender is a menu-bar app that only captures, encodes and sends. It never composites, scales on the CPU or keeps frames around, which keeps it under 250 MB of RAM and under 10% CPU at 1440p60.
+Panda Stream Sender is a menu-bar app that only captures, encodes and sends. It never composites, scales on the CPU or keeps frames around, which keeps it under 250 MB of RAM and under 10% CPU at 1440p60.
 
 **1. Capture (ScreenCaptureKit)**
 
@@ -172,9 +172,9 @@ StudioSender is a menu-bar app that only captures, encodes and sends. It never c
 - Buttons: Pause / Resume, Privacy (black frame), Quit.
 - Permission onboarding for Screen Recording, plus Accessibility if caret follow is on.
 
-## iPad studio (StudioDesk)
+## iPad studio (Panda Stream)
 
-StudioDesk does all the heavy work: it decodes the Mac feed, captures the DJI, composites scenes in Metal at a fixed frame rate, and publishes to RTMPS. The program output is 1080p30 by default (1080p60 optional), while the Mac feed arrives at up to 1440p so zoomed text stays sharp.
+Panda Stream does all the heavy work: it decodes the Mac feed, captures the DJI, composites scenes in Metal at a fixed frame rate, and publishes to RTMPS. The program output is 1080p30 by default (1080p60 optional), while the Mac feed arrives at up to 1440p so zoomed text stays sharp.
 
 **1. Sources (one protocol, many inputs)**
 
@@ -243,7 +243,7 @@ The build order goes iPad-first. M1 proves the camera and RTMPS path with no Mac
 
 - [ ] StudioKit framing + reassembly with unit tests (fragment loss, reordering, duplicate packets, version mismatch)
 - [ ] `FakeSender` CLI sends a moving test pattern that the iPad shows
-- [ ] StudioSender captures the display, encodes HEVC and sends; the iPad shows it in the preview
+- [ ] Panda Stream Sender captures the display, encodes HEVC and sends; the iPad shows it in the preview
 - [ ] Bonjour discovery connects with no IP typed; reconnects after either app restarts
 - [ ] Measured glass-to-preview latency ≤ 80 ms on the home network; Mac sender inside its RAM/CPU budget in Activity Monitor
 
