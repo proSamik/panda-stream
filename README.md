@@ -13,7 +13,7 @@
 Turn an **iPad Pro into a live-streaming studio**. Your Mac only captures its screen; the iPad
 is the command center where every input is mixed, and the final program goes out over RTMPS.
 
-> Want to mirror and control your iPhone or iPad from the Mac instead? See [Device Mirroring](https://github.com/proSamik/device-mirroring).
+> Want to mirror and control your iPhone or iPad from the Mac instead? See [Mirror Howl](https://github.com/proSamik/mirror-howl).
 
 ![Panda Stream architecture: the Mac captures and encrypts, the iPad decodes, composites and streams over RTMPS](docs/images/architecture.png)
 
@@ -186,7 +186,7 @@ Twitch) can only be confirmed on the devices.
 
 ## Related project
 
-**[Device Mirroring](https://github.com/proSamik/device-mirroring)** mirrors your iPhone or iPad to your Mac over a
+**[Mirror Howl](https://github.com/proSamik/mirror-howl)** mirrors your iPhone or iPad to your Mac over a
 direct peer-to-peer link, lets you control it with the mouse and keyboard, turns its camera into a Mac webcam, and lets
 AI agents see and control it through a built-in MCP server. Same author, same open-source license.
 
