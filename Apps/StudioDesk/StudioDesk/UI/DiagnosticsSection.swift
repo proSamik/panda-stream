@@ -26,7 +26,7 @@ struct DiagnosticsSection: View {
         } header: {
             Text("Diagnostics")
         } footer: {
-            Text("Updated every second. Memory is what iPadOS counts for StudioDesk.")
+            Text("Updated every second. Memory is what iPadOS counts for Panda Stream.")
         }
         .accessibilityIdentifier("diagnostics")
     }
