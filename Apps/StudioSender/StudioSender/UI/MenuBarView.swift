@@ -42,14 +42,14 @@ struct MenuBarView: View {
                 controller.togglePause()
             }
             Toggle("Privacy (send black frame)", isOn: Binding(get: { controller.isPrivate }, set: { _ in controller.togglePrivacy() }))
-            Button("Open StudioSender…", systemImage: "macwindow") {
+            Button("Open Panda Stream Sender…", systemImage: "macwindow") {
                 openWindow(id: "main")
                 NSApp.activate()
             }
 
             Divider()
 
-            Button("Quit StudioSender", systemImage: "power") { NSApp.terminate(nil) }
+            Button("Quit Panda Stream Sender", systemImage: "power") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         }
         .buttonStyle(.borderless)
