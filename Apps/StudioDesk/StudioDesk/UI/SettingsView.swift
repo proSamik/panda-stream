@@ -105,7 +105,7 @@ struct SettingsView: View {
 
                 Section("About") {
                     LabeledContent("License", value: "GNU AGPL-3.0")
-                    Text("StudioDesk is open source. No analytics, no tracking. Google sign-in is optional. It only checks your stream and creates, chats in and ends your YouTube live events.")
+                    Text("Panda Stream is open source. No analytics, no tracking. Google sign-in is optional. It only checks your stream and creates, chats in and ends your YouTube live events.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
