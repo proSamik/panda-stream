@@ -169,7 +169,7 @@ struct ContentView: View {
     private var topBar: some View {
         HStack(spacing: 12) {
             if !isCompact {
-                Text("StudioDesk").font(.title3.weight(.bold))
+                Text("Panda Stream").font(.title3.weight(.bold))
             }
             Group {
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
