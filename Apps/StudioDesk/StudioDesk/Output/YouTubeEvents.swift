@@ -36,7 +36,7 @@ nonisolated enum YouTubePrivacy: String, CaseIterable, Codable, Identifiable, Se
 
 /// Title and visibility for events StudioDesk creates. Remembered between launches.
 nonisolated struct YouTubeEventSettings: Codable, Equatable, Sendable {
-    var title = "StudioDesk Live"
+    var title = "Panda Stream Live"
     var privacy = YouTubePrivacy.unlisted
 }
 
@@ -51,7 +51,7 @@ nonisolated struct YouTubeEvents: Sendable {
         var errorDescription: String? {
             switch self {
             case .keyNotOnAccount: "This stream key isn’t on the YouTube channel you signed in with."
-            case .needsPermission: "Sign in with Google again to let StudioDesk create YouTube live events."
+            case .needsPermission: "Sign in with Google again to let Panda Stream create YouTube live events."
             case let .api(message): message
             }
         }
