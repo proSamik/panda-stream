@@ -23,7 +23,7 @@ struct ScreenSourcePicker: View {
             ScrollView {
                 if model.macName == nil {
                     ContentUnavailableView("No Mac connected", systemImage: "macbook",
-                                           description: Text("Open StudioSender on your Mac, on the same Wi-Fi."))
+                                           description: Text("Open Panda Stream Sender on your Mac, on the same Wi-Fi."))
                 } else {
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(model.macSources.displays) { display in
