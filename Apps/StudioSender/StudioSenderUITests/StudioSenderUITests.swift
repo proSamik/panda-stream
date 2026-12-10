@@ -28,7 +28,7 @@ final class StudioSenderUITests: XCTestCase {
     @MainActor
     func testMainWindowShowsWaitingStatus() throws {
         launchApp()
-        let window = app.windows["StudioSender"]
+        let window = app.windows["Panda Stream Sender"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         XCTAssertEqual(window.staticTexts["status"].value as? String ?? window.staticTexts["status"].label, "Waiting for iPad")
     }
@@ -36,13 +36,13 @@ final class StudioSenderUITests: XCTestCase {
     @MainActor
     func testNoTrustedDevicesOnFreshInstall() throws {
         launchApp()
-        XCTAssertTrue(app.windows["StudioSender"].staticTexts["noTrustedDevices"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.windows["Panda Stream Sender"].staticTexts["noTrustedDevices"].waitForExistence(timeout: 10))
     }
 
     @MainActor
     func testExplainsSecurityModel() throws {
         launchApp()
-        let note = app.windows["StudioSender"].staticTexts["securityNote"]
+        let note = app.windows["Panda Stream Sender"].staticTexts["securityNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 10))
         XCTAssertTrue((note.value as? String ?? note.label).contains("end-to-end encrypted"))
     }
@@ -50,7 +50,7 @@ final class StudioSenderUITests: XCTestCase {
     @MainActor
     func testPermissionsSectionPresent() throws {
         launchApp()
-        XCTAssertTrue(app.windows["StudioSender"].staticTexts["Screen Recording"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.windows["Panda Stream Sender"].staticTexts["Screen Recording"].waitForExistence(timeout: 10))
     }
 
     @MainActor
