@@ -1,34 +1,34 @@
-<p align="center"><img src="docs/images/icon.png" width="128" height="128" alt="StudioDesk app icon: a panda peeking over an iPad, holding a microphone"></p>
+<p align="center"><img src="docs/images/icon.png" width="128" height="128" alt="Panda Stream app icon: a panda peeking over an iPad, holding a microphone"></p>
 
 <p align="center">
-  <a href="https://github.com/proSamik/studiodesk/stargazers"><img src="https://img.shields.io/github/stars/proSamik/studiodesk?style=social&label=Star%20this%20repo" alt="Star this repo on GitHub"></a>
+  <a href="https://github.com/proSamik/panda-stream/stargazers"><img src="https://img.shields.io/github/stars/proSamik/panda-stream?style=social&label=Star%20this%20repo" alt="Star this repo on GitHub"></a>
   &nbsp;
   <img src="https://visitor-badge.laobi.icu/badge?page_id=proSamik.studiodesk&left_text=Page%20views" alt="Page views">
   &nbsp;
   <a href="https://github.com/sponsors/prosamik"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
 </p>
 
-# StudioDesk
+# Panda Stream
 
 Turn an **iPad Pro into a live-streaming studio**. Your Mac only captures its screen; the iPad
 is the command center where every input is mixed, and the final program goes out over RTMPS.
 
 > Want to mirror and control your iPhone or iPad from the Mac instead? See [Device Mirroring](https://github.com/proSamik/device-mirroring).
 
-![StudioDesk architecture: the Mac captures and encrypts, the iPad decodes, composites and streams over RTMPS](docs/images/architecture.png)
+![Panda Stream architecture: the Mac captures and encrypts, the iPad decodes, composites and streams over RTMPS](docs/images/architecture.png)
 
 <sub>Diagram source: [docs/images/architecture.excalidraw](docs/images/architecture.excalidraw). Open it at excalidraw.com to edit.</sub>
 
 ### Screenshots
 
-![StudioDesk on iPad: the Mac screen and camera monitors on the left, the Stream Preview with the camera bubble on the right, and the scene buttons below](docs/images/ipad-studiodesk.png)
+![Panda Stream on iPad: the Mac screen and camera monitors on the left, the Stream Preview with the camera bubble on the right, and the scene buttons below](docs/images/ipad-studiodesk.png)
 
-<p align="center"><img src="docs/images/mac-studiosender.png" width="420" alt="StudioSender on the Mac: streaming to the paired iPad, Screen Recording allowed, one trusted iPad"></p>
+<p align="center"><img src="docs/images/mac-studiosender.png" width="420" alt="Panda Stream Sender on the Mac: streaming to the paired iPad, Screen Recording allowed, one trusted iPad"></p>
 
 <sub>Real screenshots from an iPad Pro M4 and a MacBook Air M2. The person on camera is an AI-generated stand-in, sent through OBS's virtual camera.</sub>
 
-- **StudioSender (macOS 14+, Apple silicon):** a menu-bar app that captures a display, a single window, or a display with chosen apps hidden, plus the Mac's system audio. On request it also captures the Mac's camera (built-in, a USB webcam such as a DJI, or an iPhone via Continuity Camera) and microphone. It encodes in hardware and sends. It never composites, so it stays light while you build.
-- **StudioDesk (iPadOS 17+):** decodes the Mac feed and captures a UVC webcam such as the DJI Osmo Pocket in webcam mode. A Metal compositor builds the scenes (Screen, Screen + Cam, Camera, Side by Side, Be Right Back) with crossfades, click auto-zoom and a redrawn cursor. It mixes the mic and Mac audio and publishes to Twitch, YouTube or any RTMPS server.
+- **Panda Stream Sender (macOS 14+, Apple silicon):** a menu-bar app that captures a display, a single window, or a display with chosen apps hidden, plus the Mac's system audio. On request it also captures the Mac's camera (built-in, a USB webcam such as a DJI, or an iPhone via Continuity Camera) and microphone. It encodes in hardware and sends. It never composites, so it stays light while you build.
+- **Panda Stream (iPadOS 17+):** decodes the Mac feed and captures a UVC webcam such as the DJI Osmo Pocket in webcam mode. A Metal compositor builds the scenes (Screen, Screen + Cam, Camera, Side by Side, Be Right Back) with crossfades, click auto-zoom and a redrawn cursor. It mixes the mic and Mac audio and publishes to Twitch, YouTube or any RTMPS server.
 - **StudioKit:** the shared Swift package. It holds the wire protocol, the end-to-end security, transport, codecs and clock. The protocol is defined only here, so the two apps cannot drift apart.
 
 ## Performance
@@ -36,7 +36,7 @@ is the command center where every input is mixed, and the final program goes out
 Measured on real hardware on 8 Dec 2026, during private YouTube test streams: a 3-minute stream and a 5-minute
 "feature tour" (click zoom, follow zoom, magnifier on click and on follow, and every scene) with a sync clapper on the Mac.
 
-| | Mac: StudioSender | iPad: StudioDesk |
+| | Mac: Panda Stream Sender | iPad: Panda Stream |
 |---|---|---|
 | Hardware | MacBook, Apple M2, 8 CPU cores (4P + 4E), 24 GB | iPad Pro 11" M4, 9 CPU cores (3P + 6E), 8 GB |
 | Memory | ~157 MB | ~130 MB |
@@ -81,13 +81,13 @@ everything is encrypted end to end with fresh keys per session. See **[SECURITY.
 Requirements: Xcode 26+ (Swift 6) and an Apple-silicon Mac.
 
 ```sh
-git clone <this repo> studiodesk && cd studiodesk
+git clone https://github.com/proSamik/panda-stream.git && cd panda-stream
 cp Config/Signing.local.xcconfig.example Config/Signing.local.xcconfig   # add your Team ID (git-ignored)
 open StudioDesk.xcworkspace
 ```
 
-1. **Mac:** run the **StudioSender** scheme. Grant *Screen Recording* when asked.
-2. **iPad:** run the **StudioDesk** scheme on your iPad (same Wi-Fi, or peer-to-peer).
+1. **Mac:** run the **StudioSender** scheme, which builds Panda Stream Sender. Grant *Screen Recording* when asked.
+2. **iPad:** run the **StudioDesk** scheme, which builds Panda Stream, on your iPad (same Wi-Fi, or peer-to-peer).
 3. On the iPad, tap **Mac** and choose your Mac. Check the code matches on both screens, then tap **Codes Match** on the iPad and **Allow** on the Mac.
 4. Plug in the webcam (USB-C). In **Settings**, choose Twitch/YouTube and paste your stream key. The key is stored in the Keychain.
 5. Tap scene buttons to cut, and **Go Live** when ready.
@@ -117,10 +117,13 @@ It does not relax any security rule.
 | Path | What |
 | --- | --- |
 | `Packages/StudioKit` | `StudioProtocol`, `StudioSecurity`, `StudioTransport`, `StudioCodec`, `StudioClock` + tests |
-| `Apps/StudioSender` | macOS app (Xcode App template), unit + UI tests |
-| `Apps/StudioDesk` | iPadOS app (Xcode App template), unit + UI tests |
+| `Apps/StudioSender` | macOS app, Panda Stream Sender (Xcode App template), unit + UI tests |
+| `Apps/StudioDesk` | iPadOS app, Panda Stream (Xcode App template), unit + UI tests |
 | `Config/Signing.xcconfig` | Shared settings, no team IDs; includes your git-ignored local file |
 | `docs/BRIEF.md` | Build brief, protocol tables and as-built amendments |
+
+The code keeps its original names (StudioDesk, StudioSender, StudioKit) for targets, schemes and folders. The apps
+themselves are called Panda Stream (iPad) and Panda Stream Sender (Mac).
 
 ## Status
 
@@ -148,13 +151,13 @@ AI agents see and control it through a built-in MCP server. Same author, same op
 
 ## Sponsor
 
-StudioDesk is free and open source. If it saves you time, please consider
+Panda Stream is free and open source. If it saves you time, please consider
 [sponsoring me on GitHub](https://github.com/sponsors/prosamik). It keeps the project going.
 
 ## License
 
-[GNU AGPL-3.0](LICENSE) © 2026 Samik Choudhury. You may use, study and modify StudioDesk. If
+[GNU AGPL-3.0](LICENSE) © 2026 Samik Choudhury. You may use, study and modify Panda Stream. If
 you distribute it or run a modified version as a service, you must publish your source under
 the same licence. Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-StudioDesk uses [HaishinKit](https://github.com/HaishinKit/HaishinKit.swift) (BSD-3-Clause) for RTMP.
+Panda Stream uses [HaishinKit](https://github.com/HaishinKit/HaishinKit.swift) (BSD-3-Clause) for RTMP.
