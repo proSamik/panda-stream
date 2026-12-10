@@ -27,7 +27,7 @@ struct YouTubeAccountSection: View {
                     .accessibilityIdentifier("googleSignedIn")
                 if account.canManageEvents {
                     LabeledContent("Live event title") {
-                        TextField("StudioDesk Live", text: $model.youtubeEventSettings.title)
+                        TextField("Panda Stream Live", text: $model.youtubeEventSettings.title)
                             .multilineTextAlignment(.trailing)
                     }
                     Picker("Visibility", selection: $model.youtubeEventSettings.privacy) {
@@ -35,7 +35,7 @@ struct YouTubeAccountSection: View {
                     }
                     .accessibilityIdentifier("youtubePrivacy")
                 } else {
-                    Label("Sign in again so StudioDesk can create your YouTube live events.", systemImage: "exclamationmark.triangle.fill")
+                    Label("Sign in again so Panda Stream can create your YouTube live events.", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange).font(.callout)
                 }
                 Button("Use a Different Google Account") {
@@ -61,7 +61,7 @@ struct YouTubeAccountSection: View {
         } header: {
             Text("YouTube account (optional)")
         } footer: {
-            Text("Go Live creates your YouTube live event with this title and visibility (or uses one you made in YouTube Studio), shows its link, reads its chat, and says “LIVE” only once YouTube receives your video. StudioDesk only uses YouTube’s live-streaming features; it never changes or deletes your videos. Sign-in is stored only in this iPad’s Keychain.")
+            Text("Go Live creates your YouTube live event with this title and visibility (or uses one you made in YouTube Studio), shows its link, reads its chat, and says “LIVE” only once YouTube receives your video. Panda Stream only uses YouTube’s live-streaming features; it never changes or deletes your videos. Sign-in is stored only in this iPad’s Keychain.")
         }
         .task(id: account.isSignedIn) {
             if account.isSignedIn, account.channelName == nil { await account.loadChannelName() }
