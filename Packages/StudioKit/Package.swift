@@ -18,6 +18,7 @@ let package = Package(
         .library(name: "StudioSecurity", targets: ["StudioSecurity"]),
         .library(name: "StudioTransport", targets: ["StudioTransport"]),
         .library(name: "StudioCodec", targets: ["StudioCodec"]),
+        .library(name: "StudioAppearance", targets: ["StudioAppearance"]),
     ],
     targets: [
         .target(name: "StudioClock"),
@@ -25,11 +26,13 @@ let package = Package(
         .target(name: "StudioSecurity", dependencies: ["StudioProtocol"]),
         .target(name: "StudioTransport", dependencies: ["StudioProtocol", "StudioSecurity", "StudioClock"]),
         .target(name: "StudioCodec", dependencies: ["StudioProtocol"]),
+        .target(name: "StudioAppearance"),
         .testTarget(name: "StudioClockTests", dependencies: ["StudioClock"]),
         .testTarget(name: "StudioProtocolTests", dependencies: ["StudioProtocol"]),
         .testTarget(name: "StudioSecurityTests", dependencies: ["StudioSecurity", "StudioProtocol"]),
         .testTarget(name: "StudioTransportTests", dependencies: ["StudioTransport", "StudioSecurity", "StudioProtocol"]),
         .testTarget(name: "StudioCodecTests", dependencies: ["StudioCodec", "StudioProtocol"]),
+        .testTarget(name: "StudioAppearanceTests", dependencies: ["StudioAppearance"]),
         .testTarget(name: "StudioKitIntegrationTests",
                     dependencies: ["StudioCodec", "StudioTransport", "StudioSecurity", "StudioProtocol", "StudioClock"]),
     ]
