@@ -24,9 +24,9 @@ struct ContentView: View {
                 LabeledContent("This Mac", value: controller.deviceName)
                 LabeledContent("Source", value: controller.sourceName)
             } header: {
-                Text("StudioSender")
+                Text("Panda Stream Sender")
             } footer: {
-                Text("Open StudioDesk on your iPad. It finds this Mac automatically on the same Wi-Fi.")
+                Text("Open Panda Stream on your iPad. It finds this Mac automatically on the same Wi-Fi.")
             }
 
             Section("Permissions") {
