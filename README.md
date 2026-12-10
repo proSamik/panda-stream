@@ -76,27 +76,68 @@ The Mac sends nothing until an iPad is paired. Pairing works like Bluetooth's nu
 comparison: both screens show the same 6-digit code and both users confirm it. After that,
 everything is encrypted end to end with fresh keys per session. See **[SECURITY.md](SECURITY.md)**.
 
-## Getting started
+## Run it yourself
 
-Requirements: Xcode 26+ (Swift 6) and an Apple-silicon Mac.
+Panda Stream is free to build from source. Three scripts do the work.
+
+**Supported:** Panda Stream Sender runs on macOS 14 or later on a Mac with Apple silicon (M1 or later). Panda Stream
+runs on iPadOS 17 or later; an iPad Pro with USB-C is recommended so you can plug in a webcam (tested on an iPad Pro 11-inch M4).
+
+### What you need
+
+- **A Mac with Apple silicon** and **Xcode 26 or later** (free on the Mac App Store). Open Xcode once after installing.
+- **An Apple ID signed in to Xcode** (Xcode > Settings > Accounts). Either kind works:
+  - **Free Personal Team:** costs nothing. Both apps build and run, but the iPad app stops opening after 7 days.
+    Run the iPad script again to refresh it.
+  - **Apple Developer Program ($99 a year):** builds keep working for a year.
+- **An iPad** with iPadOS 17 or later, connected to the Mac with a cable the first time.
+
+### One-time setup
 
 ```sh
 git clone https://github.com/proSamik/panda-stream.git && cd panda-stream
-cp Config/Signing.local.xcconfig.example Config/Signing.local.xcconfig   # add your Team ID (git-ignored)
-open StudioDesk.xcworkspace
+scripts/setup.sh
 ```
 
-1. **Mac:** run the **StudioSender** scheme, which builds Panda Stream Sender. Grant *Screen Recording* when asked.
-2. **iPad:** run the **StudioDesk** scheme, which builds Panda Stream, on your iPad (same Wi-Fi, or peer-to-peer).
-3. On the iPad, tap **Mac** and choose your Mac. Check the code matches on both screens, then tap **Codes Match** on the iPad and **Allow** on the Mac.
-4. Plug in the webcam (USB-C). In **Settings**, choose Twitch/YouTube and paste your stream key. The key is stored in the Keychain.
-5. Tap scene buttons to cut, and **Go Live** when ready.
+The setup script checks Xcode and asks for two things:
 
-**Live comments (optional):** in **Settings ▸ Live chat**, enter your Twitch channel, your YouTube handle and your own
-YouTube Data API v3 key (stored in the Keychain). Twitch needs no key. For your local builds you can pre-fill these in the
-git-ignored `Config/Secrets.local.xcconfig` (see the `.example`). Never commit keys.
+- **Team ID:** 10 letters and digits from Xcode > Settings > Accounts (or developer.apple.com under Membership).
+- **Bundle ID prefix:** a name that makes your copy unique, like `com.yourname`. Your apps become `com.yourname.PandaStream`.
 
-Without a team, the Mac app is ad-hoc signed ("Sign to Run Locally"), so it still runs for development.
+It saves them in `Config/Signing.local.xcconfig`, which git ignores, so they are never committed.
+
+**Optional extras.** Everything streams without these. The script also creates `Config/Secrets.local.xcconfig`, where you
+can pre-fill details so you don't have to type them on the iPad. You can also enter all of them later in the iPad app's Settings.
+
+| Setting | What it does | Without it |
+| --- | --- | --- |
+| `STUDIODESK_YOUTUBE_STREAM_KEY` | Your YouTube stream key, copied into the iPad Keychain on first launch | Paste the key in Settings |
+| `STUDIODESK_TWITCH_CHANNEL` | Shows your Twitch chat on the iPad (no key needed) | No Twitch chat panel |
+| `STUDIODESK_YOUTUBE_HANDLE` and `STUDIODESK_YOUTUBE_API_KEY` | Show your YouTube live chat, using your own Google Cloud API key | No YouTube chat |
+| `STUDIODESK_GOOGLE_CLIENT_ID` | Lets you sign in to YouTube so Go Live creates and ends your live event | Create the event in YouTube Studio yourself |
+
+Never commit this file.
+
+### Install the apps
+
+```sh
+scripts/install-mac.sh             # builds Panda Stream Sender and installs it in /Applications
+scripts/install-ipad.sh            # builds Panda Stream and installs it on your connected iPad
+scripts/install-ipad.sh <UDID>     # pick one iPad if several are connected (run without it to list them)
+```
+
+The first time on an iPad, turn on **Developer Mode** (Settings > Privacy & Security > Developer Mode, then restart).
+With a free Personal Team, also trust yourself in Settings > General > VPN & Device Management. The script explains
+both steps if it needs them. On the Mac, allow **Screen Recording** when asked.
+
+### Use it
+
+1. Open Panda Stream Sender on the Mac and Panda Stream on the iPad, on the same Wi-Fi.
+2. On the iPad, tap **Mac** and choose your Mac. Check the code matches on both screens, then tap **Codes Match** on the iPad and **Allow** on the Mac.
+3. Plug in the webcam (USB-C). In **Settings**, choose Twitch or YouTube and paste your stream key. The key is stored in the Keychain.
+4. Tap scene buttons to cut, and **Go Live** when ready.
+
+Prefer Xcode? Open `StudioDesk.xcworkspace` and run the **StudioSender** scheme (Mac) or the **StudioDesk** scheme (iPad).
 
 ## Tests
 
