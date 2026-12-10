@@ -15,7 +15,7 @@ struct StudioSenderApp: App {
 
     var body: some Scene {
         // Main window: permissions, pairing and trusted devices. Opens on launch.
-        Window("StudioSender", id: "main") {
+        Window("Panda Stream Sender", id: "main") {
             ContentView()
                 .environment(controller)
         }
@@ -42,7 +42,7 @@ private struct MenuBarLabel: View {
 
     var body: some View {
         Image(systemName: controller.menuBarSymbol)
-            .accessibilityLabel("StudioSender")
+            .accessibilityLabel("Panda Stream Sender")
             .onChange(of: controller.pairingRequest?.id) { _, id in
                 guard id != nil else { return }
                 openWindow(id: "main")
