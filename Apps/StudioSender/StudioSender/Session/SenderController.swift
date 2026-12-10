@@ -285,10 +285,10 @@ final class SenderController {
         let microphone = active ? microphoneID : nil
         guard camera != nil || microphone != nil || cameraCapture != nil else { return }
         if camera != nil, !(await AVCaptureDevice.requestAccess(for: .video)) {
-            return sendError(.permissionMissing, "Allow Camera for StudioSender in System Settings ▸ Privacy & Security.")
+            return sendError(.permissionMissing, "Allow Camera for Panda Stream Sender in System Settings ▸ Privacy & Security.")
         }
         if microphone != nil, !(await AVCaptureDevice.requestAccess(for: .audio)) {
-            return sendError(.permissionMissing, "Allow Microphone for StudioSender in System Settings ▸ Privacy & Security.")
+            return sendError(.permissionMissing, "Allow Microphone for Panda Stream Sender in System Settings ▸ Privacy & Security.")
         }
         (cameraCapture ?? makeCameraCapture()).configure(cameraID: camera, microphoneID: microphone)
     }
@@ -340,7 +340,7 @@ final class SenderController {
     private func ensurePermission() -> Bool {
         refreshPermission()
         guard hasScreenPermission else {
-            sendError(.permissionMissing, "Allow Screen Recording for StudioSender in System Settings ▸ Privacy & Security.")
+            sendError(.permissionMissing, "Allow Screen Recording for Panda Stream Sender in System Settings ▸ Privacy & Security.")
             broadcastState()
             return false
         }
