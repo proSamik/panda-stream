@@ -54,6 +54,20 @@ final class StudioSenderUITests: XCTestCase {
     }
 
     @MainActor
+    func testAppearanceSettingOffersSystemLightDark() throws {
+        launchApp()
+        let window = app.windows["Panda Stream Sender"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        for title in ["System", "Light", "Dark"] {
+            XCTAssertTrue(window.radioButtons[title].exists, "missing \(title)")
+        }
+        window.radioButtons["Dark"].click()
+        XCTAssertEqual(window.radioButtons["Dark"].value as? Int, 1)
+        window.radioButtons["System"].click()                                    // leave the default behind
+        XCTAssertEqual(window.radioButtons["System"].value as? Int, 1)
+    }
+
+    @MainActor
     func testLaunchPerformance() throws {
         measure(metrics: [XCTApplicationLaunchMetric()]) {
             let app = XCUIApplication()
