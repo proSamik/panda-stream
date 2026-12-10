@@ -11,6 +11,14 @@ import StudioProtocol
 import SwiftUI
 import UIKit
 
+extension View {
+    /// Popovers are see-through glass by default: what is behind (the black Stream Preview,
+    /// the red scene button) bleeds into the text. A solid surface keeps them crisp in Light and Dark.
+    func solidPopoverBackground() -> some View {
+        presentationBackground(Color(uiColor: .systemBackground))
+    }
+}
+
 // MARK: - Mac screen
 
 struct ScreenSourcePicker: View {
