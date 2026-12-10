@@ -184,6 +184,25 @@ final class StudioDeskUITests: XCTestCase {
     }
 
     @MainActor
+    func testAppearanceSettingOffersSystemLightDark() throws {
+        launchApp()
+        app.buttons["openSettings"].tap()
+        let light = app.buttons["Light"]                                         // near the end of Settings
+        for _ in 0 ..< 10 where !(light.exists && light.isHittable) { app.swipeUp() }
+        XCTAssertTrue(light.exists)
+        XCTAssertTrue(app.buttons["System"].exists)
+        XCTAssertTrue(app.buttons["Dark"].exists)
+        light.tap()
+        XCTAssertTrue(light.isSelected)
+        attachScreenshot("Settings light")
+        app.buttons["Dark"].tap()
+        XCTAssertTrue(app.buttons["Dark"].isSelected)
+        attachScreenshot("Settings dark")
+        app.buttons["System"].tap()                                              // leave the default behind
+        XCTAssertTrue(app.buttons["System"].isSelected)
+    }
+
+    @MainActor
     func testSourceMonitorsShowChangeButtons() throws {
         launchApp()
         XCTAssertTrue(app.buttons["macChange"].waitForExistence(timeout: 10))
