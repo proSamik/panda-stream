@@ -58,7 +58,7 @@ struct StreamKeyHelp: View {
 struct YouTubeKeyHelp: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("To show YouTube comments, StudioDesk reads your live chat with your own free Google key. Twitch needs nothing.")
+            Text("To show YouTube comments, Panda Stream reads your live chat with your own free Google key. Twitch needs nothing.")
                 .font(.callout)
             HelpSteps(platform: "Google Cloud", steps: [
                 "Create a project (any name).",
