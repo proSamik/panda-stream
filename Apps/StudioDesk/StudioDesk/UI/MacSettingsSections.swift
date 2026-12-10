@@ -87,7 +87,7 @@ struct MacSettingsSections: View {
                 ProgressView("Connecting…")
             case .disconnected, .none:
                 if model.macs.isEmpty {
-                    Label("Looking for Macs running StudioSender…", systemImage: "antenna.radiowaves.left.and.right")
+                    Label("Looking for Macs running Panda Stream Sender…", systemImage: "antenna.radiowaves.left.and.right")
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("searchingForMacs")
                 }
