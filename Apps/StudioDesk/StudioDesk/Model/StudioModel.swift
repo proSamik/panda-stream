@@ -174,7 +174,7 @@ final class StudioModel {
         guard macFPS == 0 else { return nil }
         switch macState {
         case .none, .disconnected:
-            return macs.isEmpty ? "Looking for your Mac… Open StudioSender on the same Wi-Fi."
+            return macs.isEmpty ? "Looking for your Mac… Open Panda Stream Sender on the same Wi-Fi."
                                 : "Tap the Mac button to connect to \(macs[0].name)."
         case .connecting:
             return "Connecting to the Mac…"
@@ -182,7 +182,7 @@ final class StudioModel {
             return "Check the pairing code on both screens."
         case .connected:
             return senderState == .permissionMissing
-                ? "On the Mac, allow Screen Recording for StudioSender, then reopen it."
+                ? "On the Mac, allow Screen Recording for Panda Stream Sender, then reopen it."
                 : "Waiting for the Mac’s screen…"
         }
     }
@@ -652,7 +652,7 @@ final class StudioModel {
 
     /// Called when the app is about to leave the foreground.
     func willResignActive() {
-        if isLive { showBanner("Stay in StudioDesk while live — iPadOS pauses the camera and network in the background.") }
+        if isLive { showBanner("Stay in Panda Stream while live — iPadOS pauses the camera and network in the background.") }
     }
 
     func dismissBanner() { banner = nil }
