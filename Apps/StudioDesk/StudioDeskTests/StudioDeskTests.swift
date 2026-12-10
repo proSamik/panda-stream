@@ -587,7 +587,7 @@ struct YouTubeIngestTests {
     @Test func newEventsStartAndStopWithTheVideo() throws {
         let data = try YouTubeEvents.insertBody(YouTubeEventSettings(title: "  ", privacy: .public), now: Date(timeIntervalSince1970: 0))
         let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: [String: Any]])
-        #expect(json["snippet"]?["title"] as? String == "StudioDesk Live")      // blank title falls back
+        #expect(json["snippet"]?["title"] as? String == "Panda Stream Live")      // blank title falls back
         #expect(json["snippet"]?["scheduledStartTime"] as? String == "1970-01-01T00:00:00Z")
         #expect(json["status"]?["privacyStatus"] as? String == "public")
         #expect(json["contentDetails"]?["enableAutoStart"] as? Bool == true)
