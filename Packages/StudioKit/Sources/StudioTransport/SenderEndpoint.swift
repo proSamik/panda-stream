@@ -246,7 +246,7 @@ public final class SenderEndpoint: @unchecked Sendable {
         } catch {
             if case .versionMismatch = error {
                 session.control.send(.error(ProtocolErrorInfo(code: .versionMismatch,
-                                                              message: "Update StudioDesk and StudioSender to the same version.")))
+                                                              message: "Update Panda Stream and Panda Stream Sender to the same version.")))
             }
             session.control.cancel()
         }
