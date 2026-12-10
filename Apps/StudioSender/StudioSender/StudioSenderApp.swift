@@ -5,6 +5,7 @@
 //  Created by Samik Choudhury on 08/12/26.
 //
 
+import StudioAppearance
 import StudioTransport
 import SwiftUI
 
@@ -54,5 +55,9 @@ private struct MenuBarLabel: View {
 /// StudioSender is a menu-bar app: closing its window must not quit it, or the iPad
 /// would lose the Mac. Quit from the menu bar instead.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        AppAppearance.stored().apply()      // before any window or the menu-bar panel draws
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
