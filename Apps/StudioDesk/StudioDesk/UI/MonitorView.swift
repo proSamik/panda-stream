@@ -40,6 +40,9 @@ struct MonitorView: View {
             }
             MetalViewHost(view: view)
                 .aspectRatio(16 / 9, contentMode: .fit)
+                // An input with no picture yet gets a system surface (light in Light) instead of
+                // black; the Stream Preview stays dark because it is what goes out.
+                .overlay { if placeholder != nil && !isProgram { Color(uiColor: .secondarySystemBackground) } }
                 .overlay { if allowsLayerDragging { LayerDragSurface() } }
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
