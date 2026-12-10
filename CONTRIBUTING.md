@@ -1,15 +1,15 @@
-# Contributing to StudioDesk
+# Contributing to Panda Stream
 
 Thanks for helping! Please read this before opening a pull request.
 
 ## Licence of contributions
 
-StudioDesk is licensed under the **GNU AGPL-3.0**. By submitting a contribution you agree that:
+Panda Stream is licensed under the **GNU AGPL-3.0**. By submitting a contribution you agree that:
 
 1. your contribution is licensed to everyone under AGPL-3.0, and
 2. you also grant the project maintainer (Samik Choudhury) a perpetual, irrevocable,
    worldwide, royalty-free licence to distribute your contribution as part of the official
-   StudioDesk and StudioSender builds on Apple's App Store under Apple's standard terms.
+   Panda Stream and Panda Stream Sender builds on Apple's App Store under Apple's standard terms.
 
 The second point exists because App Store distribution terms are not fully compatible with
 the AGPL. Without it, the official apps could not ship your code. Your code stays open under
