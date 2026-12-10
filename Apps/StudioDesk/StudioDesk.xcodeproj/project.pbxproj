@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		8A961984C67085F168E0871D /* StudioClock in Frameworks */ = {isa = PBXBuildFile; productRef = FBFC162CDD382F2E90FCD88D /* StudioClock */; };
+		66C52C51F40014485B797CC7 /* StudioAppearance in Frameworks */ = {isa = PBXBuildFile; productRef = 00CED485291473FA8531EA64 /* StudioAppearance */; };
 		4A6DBF5B7B23FB7FB6DD6213 /* StudioProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = 643B925A0F66B4363FF38698 /* StudioProtocol */; };
 		AC9B1E262629E7B19BBE79E4 /* StudioSecurity in Frameworks */ = {isa = PBXBuildFile; productRef = 0532D25E0D83F4CE98C5F4DC /* StudioSecurity */; };
 		F4BA2AE816ADA40DDA987241 /* StudioTransport in Frameworks */ = {isa = PBXBuildFile; productRef = 6F1F9DF4A775EA1A125F6A24 /* StudioTransport */; };
@@ -77,6 +78,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8A961984C67085F168E0871D /* StudioClock in Frameworks */,
+				66C52C51F40014485B797CC7 /* StudioAppearance in Frameworks */,
 				4A6DBF5B7B23FB7FB6DD6213 /* StudioProtocol in Frameworks */,
 				AC9B1E262629E7B19BBE79E4 /* StudioSecurity in Frameworks */,
 				F4BA2AE816ADA40DDA987241 /* StudioTransport in Frameworks */,
@@ -161,6 +163,7 @@
 			name = StudioDesk;
 			packageProductDependencies = (
 				FBFC162CDD382F2E90FCD88D /* StudioClock */,
+				00CED485291473FA8531EA64 /* StudioAppearance */,
 				643B925A0F66B4363FF38698 /* StudioProtocol */,
 				0532D25E0D83F4CE98C5F4DC /* StudioSecurity */,
 				6F1F9DF4A775EA1A125F6A24 /* StudioTransport */,
@@ -664,6 +667,10 @@
 		FBFC162CDD382F2E90FCD88D /* StudioClock */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = StudioClock;
+		};
+		00CED485291473FA8531EA64 /* StudioAppearance */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioAppearance;
 		};
 		643B925A0F66B4363FF38698 /* StudioProtocol */ = {
 			isa = XCSwiftPackageProductDependency;
