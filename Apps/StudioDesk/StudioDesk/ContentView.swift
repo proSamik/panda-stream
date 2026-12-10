@@ -140,7 +140,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             MonitorView(title: "Mac Screen", sceneName: "", view: model.macView, placeholder: model.macPlaceholder,
                         identifier: "mac", changeAction: { showingScreenPicker = true })
-                .popover(isPresented: $showingScreenPicker) { ScreenSourcePicker().environment(model) }
+                .popover(isPresented: $showingScreenPicker) { ScreenSourcePicker().environment(model).solidPopoverBackground() }
             MacHealthChip()
         }
     }
@@ -151,7 +151,7 @@ struct ContentView: View {
             MonitorView(title: "Camera", sceneName: model.cameraName ?? "", view: model.cameraView,
                         placeholder: model.cameraPlaceholder, placeholderSymbol: "video", identifier: "camera",
                         changeAction: { showingCameraPicker = true })
-                .popover(isPresented: $showingCameraPicker) { CameraPicker().environment(model) }
+                .popover(isPresented: $showingCameraPicker) { CameraPicker().environment(model).solidPopoverBackground() }
             CameraHealthChip()
         }
     }
