@@ -5,14 +5,16 @@
 //  Created by Samik Choudhury on 08/12/26.
 //
 //  Main window: what the app is doing, the Screen Recording permission,
-//  pairing approval and the list of trusted iPads.
+//  pairing approval, the list of trusted iPads and the appearance.
 //
 
+import StudioAppearance
 import StudioSecurity
 import SwiftUI
 
 struct ContentView: View {
     @Environment(SenderController.self) private var controller
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
 
     var body: some View {
         Form {
@@ -52,6 +54,15 @@ struct ContentView: View {
                 Text("Only iPads you approved can see your screen. Everything is end-to-end encrypted and never leaves your local network.")
                     .accessibilityIdentifier("securityNote")
             }
+
+            Section("Appearance") {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityIdentifier("appearancePicker")
+            }
         }
         .formStyle(.grouped)
         .frame(width: 460)
@@ -60,6 +71,7 @@ struct ContentView: View {
             PairingPromptView(request: request)
         }
         .onAppear { controller.refreshPermission() }
+        .onChange(of: appearance) { _, new in new.apply() }
     }
 }
 
