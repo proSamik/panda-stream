@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panda Stream: turn an iPad Pro into a live-streaming studio</title>
+<meta name="description" content="Panda Stream turns an iPad Pro into a live-streaming studio. Your Mac sends its screen and camera, the iPad mixes the scenes and streams to Twitch, YouTube or any RTMPS server. End-to-end encrypted. Open source, AGPL-3.0.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0f14" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<meta property="og:title" content="Panda Stream">
+<meta property="og:description" content="Turn an iPad Pro into a live-streaming studio. Your Mac sends its screen, the iPad mixes and streams. Open source.">
+<meta property="og:image" content="https://prosamik.github.io/panda-stream/assets/icon.png">
+<meta property="og:url" content="https://prosamik.github.io/panda-stream/">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="32" height="32">Panda Stream</a>
+    <nav aria-label="Sections">
+      <ul>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#screenshots">Screenshots</a></li>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#setup">Run it yourself</a></li>
+        <li><a href="#privacy">Security</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top" aria-labelledby="title">
+    <div class="wrap">
+      <img class="icon" src="assets/icon.png" alt="Panda Stream app icon: a panda peeking over an iPad, holding a microphone" width="128" height="128">
+      <h1 id="title">Panda Stream</h1>
+      <p class="pitch">Turn an iPad Pro into a live-streaming studio. Your Mac only sends its screen. The iPad mixes everything and goes live on Twitch, YouTube or any RTMPS server.</p>
+      <div class="buttons">
+        <a class="btn primary" href="https://github.com/proSamik/panda-stream">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          View on GitHub</a>
+        <a class="btn" href="https://github.com/proSamik/panda-stream/releases">Releases</a>
+        <a class="btn" href="https://github.com/sponsors/prosamik">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.25.345 6.595a4.25 4.25 0 0 1 6.01-6.01L8 2.23l1.645-1.645a4.25 4.25 0 0 1 6.01 6.01z"/></svg>
+          Sponsor</a>
+      </div>
+      <p class="note">Panda Stream runs on iPadOS 17 or later. Panda Stream Sender runs on macOS 14 or later on Apple silicon. Free and open source. You build it from source with three scripts.</p>
+    </div>
+  </section>
+
+  <section class="alt" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <h2 id="features-title">What it does</h2>
+      <p class="lead">Two apps. The Mac captures and sends. The iPad is the command center where every input is mixed and the stream goes out.</p>
+      <ul class="cards">
+        <li class="card">
+          <h3>Mac screen to iPad</h3>
+          <p>Panda Stream Sender captures a display, one window, or a display with chosen apps hidden, plus the Mac's system audio.</p>
+        </li>
+        <li class="card">
+          <h3>Cameras and mics</h3>
+          <p>Use the Mac's camera and microphone, including a USB webcam or an iPhone with Continuity Camera. The iPad can also take a USB webcam such as a DJI Osmo Pocket.</p>
+        </li>
+        <li class="card">
+          <h3>Scenes</h3>
+          <p>Screen, Screen + Cam, Camera, Side by Side and Be Right Back, with crossfades. Tap a scene button to cut.</p>
+        </li>
+        <li class="card">
+          <h3>Auto zoom and cursor</h3>
+          <p>Click zoom, follow zoom and a magnifier. The cursor is redrawn on the iPad, with a pulse on clicks.</p>
+        </li>
+        <li class="card">
+          <h3>Audio mixer</h3>
+          <p>Mix the iPad mic, the Mac mic and Mac audio, with a lip-sync offset.</p>
+        </li>
+        <li class="card">
+          <h3>Go live</h3>
+          <p>Stream to Twitch, YouTube or any RTMPS server. Your stream key stays in the iPad's Keychain.</p>
+        </li>
+        <li class="card">
+          <h3>Live chat</h3>
+          <p>See your Twitch chat, or your YouTube chat with your own API key, in a panel only you see.</p>
+        </li>
+        <li class="card">
+          <h3>Light on the Mac</h3>
+          <p>The Mac never composites. In tests the sender used 10 to 28% of one CPU core while streaming.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="screenshots" aria-labelledby="shots-title">
+    <div class="wrap">
+      <h2 id="shots-title">Screenshots</h2>
+      <div class="shots">
+        <figure>
+          <div class="frame"><img src="assets/ipad-studiodesk.png" width="1600" height="1102" loading="lazy" alt="Panda Stream on iPad: the Mac screen and camera monitors on the left, the stream preview with the camera bubble on the right, and the scene buttons below"></div>
+          <figcaption>The iPad app: inputs on the left, the program on the right, scene buttons below.</figcaption>
+        </figure>
+        <figure>
+          <div class="frame"><img src="assets/mac-studiosender.png" width="920" height="994" loading="lazy" alt="Panda Stream Sender on the Mac: streaming to the paired iPad, Screen Recording allowed, one trusted iPad"></div>
+          <figcaption>The Mac app: streaming to a paired iPad, with one trusted iPad.</figcaption>
+        </figure>
+      </div>
+      <p class="fineprint">Real screenshots from an iPad Pro M4 and a MacBook Air M2. They were taken before the rename, so the apps still show their old names: StudioDesk (now Panda Stream) and StudioSender (now Panda Stream Sender). The person on camera is an AI-generated stand-in, sent through OBS's virtual camera.</p>
+    </div>
+  </section>
+
+  <section class="alt" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <h2 id="how-title">How it works</h2>
+      <p class="lead">The work is split. The Mac captures and encodes. The iPad decodes, composites and streams. The Mac never holds the stream key. Click or tap the diagram to open it at full size.</p>
+
+      <figure class="diagram">
+        <a href="assets/architecture.png"><img src="assets/architecture.png" width="2400" height="810" loading="lazy" alt="Architecture diagram. MacBook, Panda Stream Sender: screen capture, system audio, Mac camera and microphone, clicks and cursor go to a hardware encoder and are encrypted per session. Encrypted UDP media and a TCP control channel go to the iPad. iPad Pro, Panda Stream: decrypt and hardware decode, USB camera and mic, audio mixer, Metal compositor, H.264 and AAC encode, RTMPS publisher. Output goes to Twitch, YouTube or any RTMPS server, and live chat comes back."></a>
+        <figcaption>From the Mac, through the iPad, to the live platforms.</figcaption>
+      </figure>
+
+      <ol class="steps">
+        <li><strong>The Mac app</strong> captures the screen, system audio, and on request the camera and mic. It encodes in hardware (HEVC or H.264, and AAC) and encrypts every packet with fresh keys for each session.</li>
+        <li><strong>Media goes over UDP</strong> on your local network. Control goes over TCP. The iPad finds the Mac with Bonjour.</li>
+        <li><strong>The iPad app</strong> decodes in hardware, adds its own USB camera and mic, and builds the scenes in a Metal compositor.</li>
+        <li><strong>The program</strong> is encoded as H.264 and AAC on the iPad's media engine and published over RTMPS.</li>
+        <li><strong>StudioKit</strong>, a shared Swift package, holds the wire protocol, security, transport, codecs and clock, so the two apps cannot drift apart.</li>
+      </ol>
+
+      <h3>Measured performance</h3>
+      <p>Measured on real hardware on 8 Dec 2026, during private YouTube test streams of 3 and 5 minutes.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col"></th><th scope="col">Mac: Panda Stream Sender</th><th scope="col">iPad: Panda Stream</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Hardware</th><td>MacBook, Apple M2, 24 GB</td><td>iPad Pro 11-inch M4, 8 GB</td></tr>
+            <tr><th scope="row">Memory</th><td class="num">about 157 MB</td><td class="num">about 130 MB</td></tr>
+            <tr><th scope="row">CPU, share of one core</th><td class="num">10 to 28%</td><td class="num">about 17% *</td></tr>
+            <tr><th scope="row">Video</th><td>screen 31 to 50 fps, camera 29 to 30 fps</td><td>composites at 30 fps</td></tr>
+            <tr><th scope="row">Mac to iPad round trip</th><td class="num">9 to 33 ms</td><td></td></tr>
+            <tr><th scope="row">Output</th><td></td><td class="num good">5.5 to 6.5 Mbps RTMPS, 0 dropped frames</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="fineprint">* Measured with Instruments while compositing the Mac screen and camera without streaming. When live, encoding runs on the iPad's hardware media engine, so CPU rises only a little. Both apps leave more than 95% of their device's CPU free.</p>
+    </div>
+  </section>
+
+  <section id="setup" aria-labelledby="setup-title">
+    <div class="wrap">
+      <h2 id="setup-title">Run it yourself</h2>
+      <p class="lead">Panda Stream is free to build from source. Three scripts do the work.</p>
+
+      <h3>What you need</h3>
+      <ul class="req">
+        <li>A Mac with Apple silicon (M1 or later), macOS 14 or later, and Xcode 26 or later. Open Xcode once after installing it.</li>
+        <li>An Apple ID signed in to Xcode (Xcode, Settings, Accounts). A free Personal Team works, but the iPad app stops opening after 7 days: run the iPad script again to refresh it. A paid Apple Developer Program membership keeps builds working for a year.</li>
+        <li>An iPad with iPadOS 17 or later, connected to the Mac with a cable the first time. An iPad Pro with USB-C is recommended so you can plug in a webcam.</li>
+      </ul>
+
+      <h3>1. One-time setup</h3>
+      <div class="code"><pre><code>git clone https://github.com/proSamik/panda-stream.git &amp;&amp; cd panda-stream
+scripts/setup.sh</code></pre></div>
+      <p>The setup script checks Xcode and asks for two things:</p>
+      <ul class="req">
+        <li><strong>Team ID:</strong> 10 letters and digits from Xcode, Settings, Accounts.</li>
+        <li><strong>Bundle ID prefix:</strong> a name that makes your copy unique, like <code>com.yourname</code>.</li>
+      </ul>
+      <p>It saves them in <code>Config/Signing.local.xcconfig</code>, which git ignores. It also creates <code>Config/Secrets.local.xcconfig</code>, where you can pre-fill your stream key and chat settings. All of these are optional and can be entered later in the iPad app's Settings. Never commit this file.</p>
+
+      <h3>2. Install the apps</h3>
+      <div class="code"><pre><code>scripts/install-mac.sh             # builds Panda Stream Sender and installs it in /Applications
+scripts/install-ipad.sh            # builds Panda Stream and installs it on your connected iPad
+scripts/install-ipad.sh &lt;UDID&gt;     # pick one iPad if several are connected</code></pre></div>
+      <p>The first time on an iPad, turn on Developer Mode (Settings, Privacy &amp; Security, Developer Mode, then restart). With a free Personal Team, also trust yourself in Settings, General, VPN &amp; Device Management. The script explains both steps if it needs them. On the Mac, allow Screen Recording when asked.</p>
+
+      <h3>3. Use it</h3>
+      <ol class="steps">
+        <li>Open Panda Stream Sender on the Mac and Panda Stream on the iPad, on the same Wi-Fi.</li>
+        <li>On the iPad, tap <strong>Mac</strong> and choose your Mac. Check that the code matches on both screens, then tap <strong>Codes Match</strong> on the iPad and <strong>Allow</strong> on the Mac.</li>
+        <li>Plug in the webcam (USB-C). In <strong>Settings</strong>, choose Twitch or YouTube and paste your stream key.</li>
+        <li>Tap scene buttons to cut, and <strong>Go Live</strong> when ready.</li>
+      </ol>
+
+      <div class="callout">
+        <p>Prefer Xcode? Open <code>StudioDesk.xcworkspace</code> and run the <strong>StudioSender</strong> scheme (Mac) or the <strong>StudioDesk</strong> scheme (iPad). The code keeps its original names. The full guide and the tests are in the <a href="https://github.com/proSamik/panda-stream#run-it-yourself">README</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <h2 id="privacy-title">Security and privacy</h2>
+      <ul class="req">
+        <li>The Mac sends nothing until an iPad is paired.</li>
+        <li>Pairing works like Bluetooth's numeric comparison: both screens show the same 6-digit code and both people confirm it.</li>
+        <li>After that, everything between the Mac and the iPad is encrypted end to end with fresh keys for each session.</li>
+        <li>Your stream key is kept only in the iPad's Keychain. It is never synced, logged or written to files. RTMPS is the default.</li>
+        <li>The Mac reads mouse clicks and the cursor position only, never keystrokes, and only inside the captured area.</li>
+        <li>No analytics, no accounts and no third-party SDKs, apart from HaishinKit for RTMP.</li>
+      </ul>
+      <p>The threat model and how to report a problem are in <a href="https://github.com/proSamik/panda-stream/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+
+      <h3>License</h3>
+      <p>Panda Stream is free and open source under the <a href="https://github.com/proSamik/panda-stream/blob/main/LICENSE">GNU AGPL-3.0</a>. If you distribute it or run a modified version as a service, you must publish your source under the same license. Contributions are welcome: see <a href="https://github.com/proSamik/panda-stream/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+    </div>
+  </section>
+
+  <section id="also" aria-labelledby="also-title">
+    <div class="wrap">
+      <h2 id="also-title">Also by the same author</h2>
+      <div class="also">
+        <img src="assets/mirror-howl-icon.png" alt="Mirror Howl app icon: a silver wolf howling" width="72" height="72" loading="lazy">
+        <div>
+          <h3><a href="https://prosamik.github.io/mirror-howl/">Mirror Howl</a></h3>
+          <p>Mirror your iPhone or iPad on your Mac over a direct Wi-Fi link. Control it with the mouse and keyboard, use its camera as a webcam, and let AI agents use it through a built-in MCP server.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/proSamik/panda-stream">Source on GitHub</a></li>
+      <li><a href="https://github.com/proSamik/panda-stream/releases">Releases</a></li>
+      <li><a href="https://github.com/proSamik/panda-stream/issues">Issues</a></li>
+      <li><a href="https://github.com/sponsors/prosamik">Sponsor</a></li>
+    </ul>
+    <p>Panda Stream by <a href="https://github.com/proSamik">proSamik</a>. GNU AGPL-3.0. Uses HaishinKit (BSD-3-Clause) for RTMP. This site has no cookies and no tracking.</p>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.code').forEach(function (box) {
+    if (!navigator.clipboard) return;
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Copy';
+    button.setAttribute('aria-label', 'Copy code');
+    button.addEventListener('click', function () {
+      navigator.clipboard.writeText(box.querySelector('code').innerText).then(function () {
+        button.textContent = 'Copied';
+        setTimeout(function () { button.textContent = 'Copy'; }, 1500);
+      });
+    });
+    box.appendChild(button);
+  });
+</script>
+</body>
+</html>
