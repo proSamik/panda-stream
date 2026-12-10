@@ -21,11 +21,22 @@ is the command center where every input is mixed, and the final program goes out
 
 ### Screenshots
 
-![Panda Stream on iPad: the Mac screen and camera monitors on the left, the Stream Preview with the camera bubble on the right, and the scene buttons below](docs/images/ipad-studiodesk.png)
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/01-mac-sender.png" height="360" alt="Panda Stream Sender on the Mac in Light mode: streaming to the iPad, Screen Recording allowed, one trusted iPad, Appearance set to Light"><br><sub><b>1.</b> Panda Stream Sender runs on the Mac.</sub></td>
+    <td align="center"><img src="docs/images/02-pairing.png" height="360" alt="The Mac asks whether the iPad may see the screen and shows a six-digit pairing code to compare with the iPad"><br><sub><b>2.</b> Pair once: allow the iPad if both show the same code.</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/03-ipad-studio.png" height="360" alt="Panda Stream on iPad: the Mac screen and camera on the left, the Stream Preview with the camera bubble on the right, scene buttons below"><br><sub><b>3.</b> The iPad studio: inputs on the left, the Stream Preview on the right.</sub></td>
+    <td align="center"><img src="docs/images/04-scenes.png" height="360" alt="The Side by Side scene: the Mac screen and the camera next to each other in the Stream Preview"><br><sub><b>4.</b> Scenes: Screen, Screen + Cam, Camera, Side by Side, Be Right Back.</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/05-settings.png" height="360" alt="Settings on the iPad: stream key kept in the Keychain, the destination server and the connected Mac"><br><sub><b>5.</b> Settings: stream destination and Mac options.</sub></td>
+    <td align="center"><img src="docs/images/06-live.png" height="360" alt="Live: the timer, bitrate and dropped frames next to the End button, and a red Stream Preview"><br><sub><b>6.</b> Live, with the timer, bitrate and dropped frames.</sub></td>
+  </tr>
+</table>
 
-<p align="center"><img src="docs/images/mac-studiosender.png" width="420" alt="Panda Stream Sender on the Mac: streaming to the paired iPad, Screen Recording allowed, one trusted iPad"></p>
-
-<sub>Real screenshots from an iPad Pro M4 and a MacBook Air M2. The person on camera is an AI-generated stand-in, sent through OBS's virtual camera.</sub>
+<sub>Real screenshots from an iPad Pro M4 and a MacBook Air M2, in Light mode (both apps follow the system or your Appearance setting). The person on camera is an AI-generated stand-in, sent through OBS's virtual camera. The test stream went to a local server.</sub>
 
 - **Panda Stream Sender (macOS 14+, Apple silicon):** a menu-bar app that captures a display, a single window, or a display with chosen apps hidden, plus the Mac's system audio. On request it also captures the Mac's camera (built-in, a USB webcam such as a DJI, or an iPhone via Continuity Camera) and microphone. It encodes in hardware and sends. It never composites, so it stays light while you build.
 - **Panda Stream (iPadOS 17+):** decodes the Mac feed and captures a UVC webcam such as the DJI Osmo Pocket in webcam mode. A Metal compositor builds the scenes (Screen, Screen + Cam, Camera, Side by Side, Be Right Back) with crossfades, click auto-zoom and a redrawn cursor. It mixes the mic and Mac audio and publishes to Twitch, YouTube or any RTMPS server.
