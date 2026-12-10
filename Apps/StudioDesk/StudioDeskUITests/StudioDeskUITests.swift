@@ -63,7 +63,9 @@ final class StudioDeskUITests: XCTestCase {
         XCTAssertTrue(follow.waitForExistence(timeout: 10))
         follow.tap()
         app.buttons["openSettings"].tap()                                        // Mac options live in Settings
-        XCTAssertTrue(app.switches["followEnabled"].waitForExistence(timeout: 5))
+        let followEnabled = app.switches["followEnabled"]
+        for _ in 0 ..< 6 where !followEnabled.waitForExistence(timeout: 2) { app.swipeUp() }   // below the account and stream key
+        XCTAssertTrue(followEnabled.exists)
         XCTAssertEqual(app.switches["followEnabled"].value as? String, "1")      // toggled from the top bar
         app.buttons["Magnifier"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Magnification"].waitForExistence(timeout: 5))
@@ -158,13 +160,24 @@ final class StudioDeskUITests: XCTestCase {
     }
 
     @MainActor
-    func testSettingsHoldsMacOptionsAndStreamKeyHelp() throws {
+    func testSettingsHoldsMacOptions() throws {
         launchApp()
         XCTAssertFalse(app.buttons["openMacPanel"].exists)                      // one Settings button now
         app.buttons["openSettings"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["searchingForMacs"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.switches["zoomEnabled"].exists)
-        let help = app.buttons["streamKeyHelp"]
+        let searching = app.descendants(matching: .any)["searchingForMacs"]     // below the account and stream key
+        for _ in 0 ..< 6 where !searching.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(searching.exists)
+        let zoomEnabled = app.switches["zoomEnabled"]
+        for _ in 0 ..< 6 where !zoomEnabled.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(zoomEnabled.exists)
+    }
+
+    @MainActor
+    func testSettingsShowsStreamKeyHelp() throws {
+        launchApp()
+        app.buttons["openSettings"].tap()
+        let help = app.buttons["streamKeyHelp"]                                  // stream key comes first in Settings
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
         for _ in 0 ..< 6 where !help.isHittable { app.swipeUp() }
         help.tap()
         XCTAssertTrue(app.staticTexts["Where do I find my stream key?"].waitForExistence(timeout: 5))
