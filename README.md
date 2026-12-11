@@ -109,6 +109,10 @@ have to build anything. Check them against the release's `SHA256SUMS.txt` file i
 Needs macOS 14 or later on a Mac with Apple silicon. If you used a copy you built yourself before, turn its Screen
 Recording switch off and on again: macOS treats a differently signed copy as a new app.
 
+**Upgrading from 1.1.1 or earlier:** from 1.2.0 the apps have new bundle IDs (`com.prosamik.pandastream` on the iPad,
+`com.prosamik.pandastream.sender` on the Mac), so they install as new apps. Allow Screen Recording again, pair the
+iPad with the Mac again once, enter your stream key again, and then delete the old copies.
+
 ### iPad: TestFlight (easiest)
 
 Panda Stream is in public beta on TestFlight. Every TestFlight build first goes through Apple's beta review,
@@ -133,14 +137,16 @@ What to expect:
 - **Free Apple ID: the app stops opening after 7 days.** Sign it again with the same Apple ID before then
   (Sideloadly: run it again; AltStore: tap **Refresh**, or let AltServer refresh it over Wi-Fi). Your settings stay.
   A free Apple ID can also have only 3 sideloaded apps at a time. A paid developer account signs for a year.
-- **The bundle ID may change.** The official ID `app.subclip.PandaStream` belongs to this project's developer account,
+- **The bundle ID may change.** The official ID `com.prosamik.pandastream` belongs to this project's developer account,
   so your tool may need a different one (AltStore adds your team ID by itself; in Sideloadly, set a new bundle ID in
   Advanced Options if it reports the ID is unavailable). The app works the same under another ID.
 - **Keychain items belong to the signer.** The stream key and the Mac pairing are kept in the Keychain under your
   signing team. Re-signing with the same Apple ID keeps them. If you switch Apple ID or tool, enter the stream key
   again and pair with the Mac again (remove the old iPad in Panda Stream Sender first).
-- **YouTube sign-in may not work** in a re-signed build, because Google ties the sign-in to the app's identity.
-  Streaming with a stream key works: paste your YouTube or Twitch stream key in Settings.
+- **YouTube sign-in may not work** in a re-signed build. It uses your own Google OAuth client (see
+  [YouTube sign-in with your own Google client](#youtube-sign-in-with-your-own-google-client)); create that client for
+  the bundle ID your copy ends up with. Streaming with a stream key always works: paste your YouTube or Twitch stream
+  key in Settings.
 - Everything else (the Mac link, a USB webcam, scenes, live chat, RTMPS streaming) works the same as the official build.
 
 You can also build and install it yourself with the scripts below.
@@ -171,7 +177,7 @@ scripts/setup.sh
 The setup script checks Xcode and asks for two things:
 
 - **Team ID:** 10 letters and digits from Xcode > Settings > Accounts (or developer.apple.com under Membership).
-- **Bundle ID prefix:** a name that makes your copy unique, like `com.yourname`. Your apps become `com.yourname.PandaStream`.
+- **Bundle ID prefix:** a name that makes your copy unique, like `com.yourname`. Your apps become `com.yourname.pandastream` (iPad) and `com.yourname.pandastream.sender` (Mac).
 
 It saves them in `Config/Signing.local.xcconfig`, which git ignores, so they are never committed.
 
@@ -183,7 +189,7 @@ can pre-fill details so you don't have to type them on the iPad. You can also en
 | `STUDIODESK_YOUTUBE_STREAM_KEY` | Your YouTube stream key, copied into the iPad Keychain on first launch | Paste the key in Settings |
 | `STUDIODESK_TWITCH_CHANNEL` | Shows your Twitch chat on the iPad (no key needed) | No Twitch chat panel |
 | `STUDIODESK_YOUTUBE_HANDLE` and `STUDIODESK_YOUTUBE_API_KEY` | Show your YouTube live chat, using your own Google Cloud API key | No YouTube chat |
-| `STUDIODESK_GOOGLE_CLIENT_ID` | Lets you sign in to YouTube so Go Live creates and ends your live event | Create the event in YouTube Studio yourself |
+| `STUDIODESK_GOOGLE_CLIENT_ID` | A default Google OAuth client for YouTube sign-in in your own builds (see below) | Enter your client in Settings, or create the event in YouTube Studio yourself |
 
 Never commit this file.
 
@@ -207,6 +213,29 @@ both steps if it needs them. On the Mac, allow **Screen Recording** when asked.
 4. Tap scene buttons to cut, and **Go Live** when ready.
 
 Prefer Xcode? Open `StudioDesk.xcworkspace` and run the **StudioSender** scheme (Mac) or the **StudioDesk** scheme (iPad).
+
+### YouTube sign-in with your own Google client
+
+You never need this to stream: a stream key is enough. Signing in to YouTube lets **Go Live** create your live event
+(title and visibility from Settings), check your stream key, show "LIVE" only once YouTube receives your video, and end
+the event. Panda Stream has no server of its own, so sign-in uses your own free Google OAuth client:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (any name).
+2. In **APIs & Services > Library**, enable **YouTube Data API v3**.
+3. In **Google Auth Platform** (OAuth consent screen), choose **External**, fill in the app name and your email, and
+   add your own Google account under **Test users**.
+4. In **Credentials**, create an **OAuth client ID** of type **iOS**. Use the bundle ID of the iPad app you run:
+   `com.prosamik.pandastream` for the official builds, or your own prefix (for example `com.yourname.pandastream`) for
+   your builds and re-signed copies.
+5. Copy the client ID (it ends in `.apps.googleusercontent.com`).
+6. On the iPad: **Settings > YouTube account > Your Google OAuth client**, paste the client ID, tap **Save Client**,
+   then **Sign in with Google**. iOS clients have no client secret, so leave that field empty. If you use a client type
+   that has one, paste it too; it is sent only to Google's token endpoint.
+
+The client ID and secret, and your sign-in, stay in the iPad's Keychain and are sent only to Google. Sign-in uses
+Google's standard flow for installed apps (authorization code with PKCE) in Apple's secure sign-in sheet. While your
+consent screen is in testing, Google asks you to sign in again every 7 days. For your own builds you can also put the
+client ID in `Config/Secrets.local.xcconfig` as `STUDIODESK_GOOGLE_CLIENT_ID`; a client entered in Settings takes priority.
 
 ## Tests
 
