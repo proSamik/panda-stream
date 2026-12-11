@@ -87,6 +87,64 @@ The Mac sends nothing until an iPad is paired. Pairing works like Bluetooth's nu
 comparison: both screens show the same 6-digit code and both users confirm it. After that,
 everything is encrypted end to end with fresh keys per session. See **[SECURITY.md](SECURITY.md)**.
 
+## Download
+
+Every [release](https://github.com/proSamik/panda-stream/releases/latest) carries ready-made files, so you don't
+have to build anything. Check them against the release's `SHA256SUMS.txt` file if you like
+(`shasum -a 256 <file>`).
+
+| File | What it is |
+| --- | --- |
+| `Panda-Stream-Sender-<version>.dmg` | The Mac app. Signed with Developer ID and notarized by Apple. |
+| `Panda-Stream-<version>-sideload.ipa` | The iPad app, unsigned, for Sideloadly or AltStore to sign with your own Apple ID. |
+| `Panda-Stream-<version>-SHA256SUMS.txt` | SHA-256 checksums of the two files above. |
+
+### Mac: Panda Stream Sender
+
+1. Download the `.dmg` from the [latest release](https://github.com/proSamik/panda-stream/releases/latest) and open it.
+2. Drag **Panda Stream Sender** onto **Applications**, then open it from Applications. It lives in the menu bar.
+3. Allow **Screen Recording** when macOS asks (System Settings > Privacy & Security > Screen Recording), then quit and
+   reopen the app.
+
+Needs macOS 14 or later on a Mac with Apple silicon. If you used a copy you built yourself before, turn its Screen
+Recording switch off and on again: macOS treats a differently signed copy as a new app.
+
+### iPad: TestFlight (easiest)
+
+Panda Stream is in public beta on TestFlight. Every TestFlight build first goes through Apple's beta review,
+which usually takes a day, so the public link is added here and to the release notes once the first build is
+approved. Install TestFlight from the App Store, open the link on the iPad and tap **Accept**, then **Install**.
+TestFlight builds stop working after 90 days; a newer build replaces them.
+
+### iPad: sideload the IPA
+
+Use this if you prefer not to use TestFlight. You sign the app with your own Apple ID using
+[Sideloadly](https://sideloadly.io) (Mac or Windows) or [AltStore](https://altstore.io).
+
+1. Download `Panda-Stream-<version>-sideload.ipa` from the [latest release](https://github.com/proSamik/panda-stream/releases/latest).
+2. Connect the iPad with a cable, unlock it and tap **Trust**.
+3. **Sideloadly:** drop the IPA on the window, enter your Apple ID, then click **Start**. **AltStore:** install AltServer
+   and AltStore first (see their guide), then in AltStore on the iPad tap **My Apps > +** and pick the IPA.
+4. On the iPad, turn on **Developer Mode** (Settings > Privacy & Security > Developer Mode, then restart) and trust
+   your Apple ID (Settings > General > VPN & Device Management).
+
+What to expect:
+
+- **Free Apple ID: the app stops opening after 7 days.** Sign it again with the same Apple ID before then
+  (Sideloadly: run it again; AltStore: tap **Refresh**, or let AltServer refresh it over Wi-Fi). Your settings stay.
+  A free Apple ID can also have only 3 sideloaded apps at a time. A paid developer account signs for a year.
+- **The bundle ID may change.** The official ID `app.subclip.PandaStream` belongs to this project's developer account,
+  so your tool may need a different one (AltStore adds your team ID by itself; in Sideloadly, set a new bundle ID in
+  Advanced Options if it reports the ID is unavailable). The app works the same under another ID.
+- **Keychain items belong to the signer.** The stream key and the Mac pairing are kept in the Keychain under your
+  signing team. Re-signing with the same Apple ID keeps them. If you switch Apple ID or tool, enter the stream key
+  again and pair with the Mac again (remove the old iPad in Panda Stream Sender first).
+- **YouTube sign-in may not work** in a re-signed build, because Google ties the sign-in to the app's identity.
+  Streaming with a stream key works: paste your YouTube or Twitch stream key in Settings.
+- Everything else (the Mac link, a USB webcam, scenes, live chat, RTMPS streaming) works the same as the official build.
+
+You can also build and install it yourself with the scripts below.
+
 ## Run it yourself
 
 Panda Stream is free to build from source. Three scripts do the work.
@@ -173,6 +231,7 @@ It does not relax any security rule.
 | `Apps/StudioDesk` | iPadOS app, Panda Stream (Xcode App template), unit + UI tests |
 | `Config/Signing.xcconfig` | Shared settings, no team IDs; includes your git-ignored local file |
 | `docs/BRIEF.md` | Build brief, protocol tables and as-built amendments |
+| `scripts/release-assets.sh` | Maintainers: builds the release DMG, sideload IPA and TestFlight build and attaches them to the GitHub release |
 
 The code keeps its original names (StudioDesk, StudioSender, StudioKit) for targets, schemes and folders. The apps
 themselves are called Panda Stream (iPad) and Panda Stream Sender (Mac).
