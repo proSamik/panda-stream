@@ -28,7 +28,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="proSamik/panda-stream"
-BUNDLE_ID="app.subclip.PandaStream"
+BUNDLE_ID="com.prosamik.pandastream"
 MAC_APP="Panda Stream Sender"
 
 fail() { printf 'Error: %s\n' "$1" >&2; exit 1; }
@@ -81,7 +81,7 @@ if [[ "$upload" == true ]]; then
 fi
 
 # Blank every personal default from Config/Secrets.local.xcconfig, and pin the official bundle IDs.
-PUBLIC=(BUNDLE_ID_PREFIX=app.subclip
+PUBLIC=(BUNDLE_ID_PREFIX=com.prosamik
   STUDIODESK_YOUTUBE_API_KEY= STUDIODESK_YOUTUBE_HANDLE= STUDIODESK_TWITCH_CHANNEL=
   STUDIODESK_YOUTUBE_STREAM_KEY= STUDIODESK_GOOGLE_CLIENT_ID=)
 
