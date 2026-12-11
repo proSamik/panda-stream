@@ -10,7 +10,7 @@
 // Reverse-DNS prefix for every bundle identifier in the repo.
 // Forks: override this in Signing.local.xcconfig so you don't collide with the
 // official App Store build.
-BUNDLE_ID_PREFIX = app.subclip
+BUNDLE_ID_PREFIX = com.prosamik
 
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM =
