@@ -13,6 +13,14 @@
 Turn an **iPad Pro into a live-streaming studio**. Your Mac only captures its screen; the iPad
 is the command center where every input is mixed, and the final program goes out over RTMPS.
 
+> **Try it on iPad with TestFlight:** <https://testflight.apple.com/join/Yv1tAyzA>
+>
+> 1. Install [TestFlight](https://apps.apple.com/app/testflight/id899247664) from the App Store.
+> 2. Open the link on the iPad, tap **Accept**, then **Install**.
+> 3. On the Mac, install `Panda-Stream-Sender-<version>.dmg` from the [latest release](https://github.com/proSamik/panda-stream/releases/latest), open it and pair.
+>
+> Until Apple approves the beta build (usually within a day), the link says the beta isn't accepting testers yet.
+
 > Want to mirror and control your iPhone or iPad from the Mac instead? See [Mirror Howl](https://github.com/proSamik/mirror-howl).
 
 ![Panda Stream architecture: the Mac captures and encrypts, the iPad decodes, composites and streams over RTMPS](docs/images/architecture.png)
