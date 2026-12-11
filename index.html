@@ -26,7 +26,8 @@
         <li><a href="#features">Features</a></li>
         <li><a href="#screenshots">Screenshots</a></li>
         <li><a href="#how">How it works</a></li>
-        <li><a href="#setup">Run it yourself</a></li>
+        <li><a href="#download">Download</a></li>
+        <li><a href="#setup-title">Run it yourself</a></li>
         <li><a href="#privacy">Security</a></li>
         <li><a class="nav-gh" href="https://github.com/proSamik/panda-stream">GitHub</a></li>
       </ul>
@@ -41,15 +42,16 @@
       <h1 id="title">Panda Stream</h1>
       <p class="pitch">Turn an iPad Pro into a live-streaming studio. Your Mac only sends its screen. The iPad mixes everything and goes live on Twitch, YouTube or any RTMPS server.</p>
       <div class="buttons">
-        <a class="btn primary" href="https://github.com/proSamik/panda-stream">
+        <a class="btn primary" href="https://github.com/proSamik/panda-stream/releases/latest">Download for Mac</a>
+        <a class="btn" href="#download">Get it for iPad</a>
+        <a class="btn" href="https://github.com/proSamik/panda-stream">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
           View on GitHub</a>
-        <a class="btn" href="https://github.com/proSamik/panda-stream/releases">Releases</a>
         <a class="btn" href="https://github.com/sponsors/prosamik">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.25.345 6.595a4.25 4.25 0 0 1 6.01-6.01L8 2.23l1.645-1.645a4.25 4.25 0 0 1 6.01 6.01z"/></svg>
           Sponsor</a>
       </div>
-      <p class="note">Panda Stream runs on iPadOS 17 or later. Panda Stream Sender runs on macOS 14 or later on Apple silicon. Free and open source. You build it from source with three scripts.</p>
+      <p class="note">Panda Stream runs on iPadOS 17 or later. Panda Stream Sender runs on macOS 14 or later on Apple silicon. Free and open source. Download the signed Mac app and the iPad app from the latest release, or build both from source.</p>
     </div>
   </section>
 
@@ -168,6 +170,18 @@
 
   <section id="setup" aria-labelledby="setup-title">
     <div class="wrap">
+      <h2 id="download">Download</h2>
+      <p class="lead">Every <a href="https://github.com/proSamik/panda-stream/releases/latest">release</a> carries ready-made files. Check them against the release's SHA256SUMS file if you like.</p>
+
+      <h3>Mac: Panda Stream Sender</h3>
+      <p>Download <code>Panda-Stream-Sender-&lt;version&gt;.dmg</code> from the <a href="https://github.com/proSamik/panda-stream/releases/latest">latest release</a>. It is signed with Developer ID and notarized by Apple. Open it, drag Panda Stream Sender onto Applications, open it from there and allow Screen Recording when macOS asks. Needs macOS 14 or later on Apple silicon.</p>
+
+      <h3>iPad: TestFlight</h3>
+      <p>Panda Stream is going into public beta on TestFlight. Apple reviews each beta build first, which usually takes a day; the public link will be on the <a href="https://github.com/proSamik/panda-stream/releases/latest">latest release</a> and in the <a href="https://github.com/proSamik/panda-stream#ipad-testflight-easiest">README</a> once it is approved.</p>
+
+      <h3>iPad: sideload the IPA</h3>
+      <p>Download <code>Panda-Stream-&lt;version&gt;-sideload.ipa</code> from the <a href="https://github.com/proSamik/panda-stream/releases/latest">latest release</a> and sign it with your own Apple ID in <a href="https://sideloadly.io">Sideloadly</a> or <a href="https://altstore.io">AltStore</a>. With a free Apple ID the app stops opening after 7 days until you sign it again. YouTube sign-in may not work in a re-signed build; streaming with a stream key does. The <a href="https://github.com/proSamik/panda-stream#ipad-sideload-the-ipa">README</a> has the steps and the details.</p>
+
       <h2 id="setup-title">Run it yourself</h2>
       <p class="lead">Panda Stream is free to build from source. Three scripts do the work.</p>
 
