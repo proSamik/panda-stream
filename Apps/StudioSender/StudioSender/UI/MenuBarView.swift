@@ -2,7 +2,9 @@
 //  MenuBarView.swift
 //  StudioSender
 //
-//  Menu-bar panel: status, current source, bitrate and quick controls.
+//  Menu-bar menu: status, current source, bitrate and quick controls. It is a real
+//  native menu (MenuBarExtra's .menu style), so items get the system highlight,
+//  keyboard navigation and the system look in Light and Dark.
 //
 
 import StudioTransport
@@ -13,27 +15,21 @@ struct MenuBarView: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(controller.status.title, systemImage: controller.menuBarSymbol)
-                .font(.headline)
-            Group {
-                LabeledContent("Source", value: controller.sourceName)
-                LabeledContent("Bitrate", value: controller.bitrate > 0 ? "\(controller.bitrate / 1_000_000) Mbps" : "—")
-                LabeledContent("Loss", value: String(format: "%.1f %%", controller.lossPercent))
-            }
-            .font(.callout)
+        Group {
+            // Informational lines: disabled items, read again each time the menu opens.
+            Button {} label: { Label(controller.status.title, systemImage: controller.menuBarSymbol) }
+                .disabled(true)
+            Text("Source: \(controller.sourceName)")
+            Text("Bitrate: \(controller.bitrate > 0 ? "\(controller.bitrate / 1_000_000) Mbps" : "—")")
+            Text("Loss: \(String(format: "%.1f %%", controller.lossPercent))")
 
             if let request = controller.pairingRequest {
                 Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("“\(request.deviceName)” wants to pair").font(.callout.weight(.semibold))
-                    Text("Allow only if the iPad shows:").font(.caption).foregroundStyle(.secondary)
-                    Text(request.code).font(.system(.title, design: .monospaced).weight(.semibold))
-                    HStack {
-                        Button("Don’t Allow") { controller.denyPairing() }
-                        Button("Allow") { controller.approvePairing() }.buttonStyle(.borderedProminent)
-                    }
+                // No Return-key shortcut: a stray keypress must never approve a pairing.
+                Button("Allow “\(request.deviceName)” (code \(request.code))", systemImage: "checkmark.shield") {
+                    controller.approvePairing()
                 }
+                Button("Don’t Allow", systemImage: "xmark.shield") { controller.denyPairing() }
             }
 
             Divider()
@@ -52,9 +48,8 @@ struct MenuBarView: View {
             Button("Quit Panda Stream Sender", systemImage: "power") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         }
-        .buttonStyle(.borderless)
-        .padding(14)
-        .frame(width: 280)
+        // Menus drop SF Symbols unless asked: show each item's icon next to its title.
+        .labelStyle(.titleAndIcon)
     }
 }
 
