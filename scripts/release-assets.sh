@@ -207,7 +207,9 @@ build_ipa() {
 # 3. TestFlight ----------------------------------------------------------------------------
 testflight_profile() { # Installs an App Store profile for the iPad app and prints its name
   local name="Panda Stream App Store" bundle cert profiles pid dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-  bundle="$(asc GET "/v1/bundleIds?filter%5Bidentifier%5D=$BUNDLE_ID&limit=5" | json data.0.id)"
+  # The identifier filter also matches longer IDs (…pandastream.sender), so pick the exact one.
+  bundle="$(asc GET "/v1/bundleIds?filter%5Bidentifier%5D=$BUNDLE_ID&limit=50" | python3 -c 'import json,sys
+d=[b for b in json.load(sys.stdin)["data"] if b["attributes"]["identifier"]==sys.argv[1]]; print(d[0]["id"] if d else "")' "$BUNDLE_ID")"
   [[ -n "$bundle" ]] || fail "bundle ID $BUNDLE_ID is not registered for this team."
   profiles="$(asc GET "/v1/bundleIds/$bundle/profiles?limit=50")"
   pid="$(python3 -c 'import json,sys
@@ -229,7 +231,8 @@ d.sort(key=lambda c:c["attributes"]["expirationDate"]); print(d[-1]["id"] if d e
 build_testflight() {
   info "TestFlight: checking the App Store Connect app record"
   local app_id archive="$WORK/StudioDesk-appstore.xcarchive" export="$WORK/export" profile ipa
-  app_id="$(asc GET "/v1/apps?filter%5BbundleId%5D=$BUNDLE_ID" | json data.0.id)"
+  app_id="$(asc GET "/v1/apps?filter%5BbundleId%5D=$BUNDLE_ID" | python3 -c 'import json,sys
+d=[a for a in json.load(sys.stdin)["data"] if a["attributes"]["bundleId"]==sys.argv[1]]; print(d[0]["id"] if d else "")' "$BUNDLE_ID")"
   if [[ -z "$app_id" ]]; then
     note "No App Store Connect app for $BUNDLE_ID yet. Create it once (App Store Connect > Apps > + > New App,"
     note "platform iOS, bundle ID $BUNDLE_ID), then run this script again. Skipping TestFlight."
@@ -284,7 +287,6 @@ d=[g for g in json.load(sys.stdin)["data"] if g["attributes"]["name"]==sys.argv[
   if [[ -z "$group" ]]; then
     group="$(asc POST /v1/betaGroups "{\"data\":{\"type\":\"betaGroups\",\"attributes\":{\"name\":\"$group_name\",\"publicLinkEnabled\":true,\"publicLinkLimitEnabled\":false,\"feedbackEnabled\":true},\"relationships\":{\"app\":{\"data\":{\"type\":\"apps\",\"id\":\"$app_id\"}}}}}" | json data.id)"
   fi
-  asc POST "/v1/betaGroups/$group/relationships/builds" "{\"data\":[{\"type\":\"builds\",\"id\":\"$build\"}]}" >/dev/null
 
   # What to test, then the beta app description and feedback email (needed before the first review).
   asc POST /v1/betaBuildLocalizations "{\"data\":{\"type\":\"betaBuildLocalizations\",\"attributes\":{\"locale\":\"en-US\",\"whatsNew\":\"Panda Stream $VERSION. See https://github.com/$REPO/releases/tag/$TAG\"},\"relationships\":{\"build\":{\"data\":{\"type\":\"builds\",\"id\":\"$build\"}}}}}" >/dev/null 2>&1 || true
@@ -298,6 +300,16 @@ d=[g for g in json.load(sys.stdin)["data"] if g["attributes"]["name"]==sys.argv[
   else
     asc PATCH "/v1/betaAppLocalizations/$loc" "{\"data\":{\"type\":\"betaAppLocalizations\",\"id\":\"$loc\",\"attributes\":{$attrs}}}" >/dev/null
   fi
+
+  # Apple answers 404 for a fresh build until the test information exists, so try a few times.
+  local added=false
+  for ((i = 0; i < 10; i++)); do
+    if asc POST "/v1/betaGroups/$group/relationships/builds" "{\"data\":[{\"type\":\"builds\",\"id\":\"$build\"}]}" >/dev/null 2>&1; then
+      added=true; break
+    fi
+    sleep 30
+  done
+  [[ "$added" == true ]] || fail "could not add build $BUILD_NUMBER to the group \"$group_name\". Add it in App Store Connect > TestFlight."
 
   info "TestFlight: submitting build $BUILD_NUMBER for beta review"
   if asc POST /v1/betaAppReviewSubmissions "{\"data\":{\"type\":\"betaAppReviewSubmissions\",\"relationships\":{\"build\":{\"data\":{\"type\":\"builds\",\"id\":\"$build\"}}}}}" >/dev/null; then
