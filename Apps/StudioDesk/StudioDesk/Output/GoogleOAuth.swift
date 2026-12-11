@@ -2,8 +2,10 @@
 //  GoogleOAuth.swift
 //  StudioDesk
 //
-//  "Sign in with Google" for installed apps: OAuth 2.0 authorization code + PKCE, no client
-//  secret. Asks for the YouTube scope so StudioDesk can create the live event (title, visibility),
+//  "Sign in with Google" for installed apps: OAuth 2.0 authorization code + PKCE, with the
+//  user's own Google OAuth client (iOS type; a client secret is optional and sent only if given).
+//  ASWebAuthenticationSession catches the reversed-client-ID redirect itself, so the scheme
+//  needs no Info.plist registration. Asks for the YouTube scope so StudioDesk can create the live event (title, visibility),
 //  bind it to the stream key, confirm YouTube receives the stream and read its chat — like OBS
 //  with a connected account. Only live-streaming endpoints are used. Tokens go only to Google
 //  and are never logged.
@@ -21,11 +23,21 @@ nonisolated struct GoogleOAuth: Sendable {
 
     /// An iOS OAuth client ID from Google Cloud, e.g. `123-abc.apps.googleusercontent.com`.
     let clientID: String
+    /// Only some client types have one; iOS clients don't. Sent in the token requests when set.
+    let clientSecret: String?
 
-    init?(clientID: String?) {
-        guard let id = clientID?.trimmingCharacters(in: .whitespacesAndNewlines),
-              id.hasSuffix(Self.clientSuffix), id.count > Self.clientSuffix.count else { return nil }
+    init?(clientID: String?, clientSecret: String? = nil) {
+        guard let id = clientID?.trimmingCharacters(in: .whitespacesAndNewlines), Self.isValidClientID(id) else { return nil }
         self.clientID = id
+        let secret = clientSecret?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.clientSecret = secret.isEmpty ? nil : secret
+    }
+
+    /// Whether `id` looks like a Google OAuth client ID (`<number>-<id>.apps.googleusercontent.com`).
+    static func isValidClientID(_ id: String) -> Bool {
+        let name = id.dropLast(clientSuffix.count)
+        return id.hasSuffix(clientSuffix) && !name.isEmpty
+            && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
     }
 
     /// Google's redirect scheme for iOS clients: the client ID reversed.
@@ -102,12 +114,18 @@ nonisolated struct GoogleOAuth: Sendable {
     }
 
     func exchange(code: String, verifier: String) async throws -> Tokens {
-        try await post(Self.tokenURL, ["client_id": clientID, "code": code, "code_verifier": verifier,
-                                       "redirect_uri": redirectURI, "grant_type": "authorization_code"])
+        try await post(Self.tokenURL, withSecret(["client_id": clientID, "code": code, "code_verifier": verifier,
+                                                  "redirect_uri": redirectURI, "grant_type": "authorization_code"]))
     }
 
     func refresh(_ refreshToken: String) async throws -> Tokens {
-        try await post(Self.tokenURL, ["client_id": clientID, "refresh_token": refreshToken, "grant_type": "refresh_token"])
+        try await post(Self.tokenURL, withSecret(["client_id": clientID, "refresh_token": refreshToken, "grant_type": "refresh_token"]))
+    }
+
+    /// The token request's fields, plus `client_secret` when the client has one.
+    func withSecret(_ fields: [String: String]) -> [String: String] {
+        guard let clientSecret else { return fields }
+        return fields.merging(["client_secret": clientSecret]) { $1 }
     }
 
     /// Best effort: tells Google to forget this app's access.
