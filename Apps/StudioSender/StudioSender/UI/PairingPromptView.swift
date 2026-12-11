@@ -32,8 +32,8 @@ struct PairingPromptView: View {
             HStack {
                 Button("Don’t Allow", role: .cancel) { controller.denyPairing() }
                     .keyboardShortcut(.cancelAction)
+                // No Return-key default: a stray keypress must never approve a pairing.
                 Button("Allow") { controller.approvePairing() }
-                    .keyboardShortcut(.defaultAction)
             }
         }
         .padding(28)
