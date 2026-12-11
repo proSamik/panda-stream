@@ -73,6 +73,26 @@ struct YouTubeKeyHelp: View {
     }
 }
 
+struct GoogleClientHelp: View {
+    private var bundleID: String { Bundle.main.bundleIdentifier ?? "com.prosamik.pandastream" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Sign in with Google uses your own free Google OAuth client, so nothing goes through anyone else's server. You only need it to let Panda Stream create your YouTube live events; a stream key works without it.")
+                .font(.callout)
+            HelpSteps(platform: "Google Cloud", steps: [
+                "Create a project (any name).",
+                "In APIs & Services, enable YouTube Data API v3.",
+                "In OAuth consent screen (Google Auth Platform), choose External and add your Google account under Test users.",
+                "In Credentials, create an OAuth client ID of type iOS with the bundle ID \(bundleID).",
+                "Copy the client ID (it ends in .apps.googleusercontent.com) and paste it here. iOS clients have no secret; leave that field empty.",
+            ], link: "https://console.cloud.google.com/apis/credentials")
+            Text("While the consent screen is in testing, Google asks you to sign in again every 7 days.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct HelpSteps: View {
     let platform: String
     let steps: [String]
