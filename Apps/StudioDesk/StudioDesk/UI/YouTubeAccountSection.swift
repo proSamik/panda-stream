@@ -2,9 +2,10 @@
 //  YouTubeAccountSection.swift
 //  StudioDesk
 //
-//  Settings ▸ YouTube account: optional Google sign-in. Go Live then creates (or reuses) the
-//  YouTube live event with the title and visibility below, shows its link, reads its chat and
-//  shows "LIVE" only once YouTube confirms it is receiving the stream.
+//  Settings ▸ YouTube account: optional Google sign-in with the user's own Google OAuth client.
+//  Go Live then creates (or reuses) the YouTube live event with the title and visibility below,
+//  shows its link, reads its chat and shows "LIVE" only once YouTube confirms it is receiving
+//  the stream. Streaming with a stream key needs none of this.
 //
 
 import AuthenticationServices
@@ -15,6 +16,10 @@ struct YouTubeAccountSection: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var isSigningIn = false
     @State private var error: String?
+    @State private var clientIDDraft = ""
+    @State private var clientSecretDraft = ""
+    @State private var clientError: String?
+    @State private var showClient = false
 
     var body: some View {
         @Bindable var model = model
@@ -48,7 +53,7 @@ struct YouTubeAccountSection: View {
                     model.checkYouTubeIngest()
                 }
                 .accessibilityIdentifier("googleSignOut")
-            } else {
+            } else if account.isAvailable {
                 Button {
                     signIn()
                 } label: {
@@ -56,15 +61,65 @@ struct YouTubeAccountSection: View {
                 }
                 .disabled(isSigningIn)
                 .accessibilityIdentifier("googleSignIn")
+            } else {
+                Text("To sign in, first add your own Google OAuth client below. Streaming with a stream key works without it.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
             if let error { Text(error).foregroundStyle(.red).font(.caption) }
+            DisclosureGroup(isExpanded: $showClient) {
+                TextField("Client ID", text: $clientIDDraft, prompt: Text("123-abc.apps.googleusercontent.com"))
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .accessibilityIdentifier("googleClientID")
+                SecureField("Client secret (optional)", text: $clientSecretDraft)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .accessibilityIdentifier("googleClientSecret")
+                Button("Save Client") { saveClient() }
+                    .disabled(clientIDDraft.trimmingCharacters(in: .whitespaces).isEmpty
+                              || (clientIDDraft == account.clientID && clientSecretDraft == account.clientSecret))
+                    .accessibilityIdentifier("saveGoogleClient")
+                if account.hasOwnClient {
+                    Button("Remove Client", role: .destructive) {
+                        account.removeClient()
+                        loadDrafts()
+                        model.checkYouTubeIngest()
+                    }
+                }
+                if let clientError { Text(clientError).foregroundStyle(.red).font(.caption) }
+            } label: {
+                HStack {
+                    Text("Your Google OAuth client")
+                    Spacer()
+                    HelpButton(title: "How do I get a Google OAuth client?", identifier: "googleClientHelp") { GoogleClientHelp() }
+                }
+            }
+            .accessibilityIdentifier("googleClientGroup")
         } header: {
             Text("YouTube account (optional)")
         } footer: {
-            Text("Go Live creates your YouTube live event with this title and visibility (or uses one you made in YouTube Studio), shows its link, reads its chat, and says “LIVE” only once YouTube receives your video. Panda Stream only uses YouTube’s live-streaming features; it never changes or deletes your videos. Sign-in is stored only in this iPad’s Keychain.")
+            Text("Go Live creates your YouTube live event with this title and visibility (or uses one you made in YouTube Studio), shows its link, reads its chat, and says “LIVE” only once YouTube receives your video. Panda Stream only uses YouTube’s live-streaming features; it never changes or deletes your videos. Your Google client and sign-in are stored only in this iPad’s Keychain and are sent only to Google.")
         }
         .task(id: account.isSignedIn) {
             if account.isSignedIn, account.channelName == nil { await account.loadChannelName() }
+        }
+        .onAppear {
+            loadDrafts()
+            showClient = !account.isAvailable
+        }
+    }
+
+    private func loadDrafts() {
+        clientIDDraft = model.youtubeAccount.clientID
+        clientSecretDraft = model.youtubeAccount.clientSecret
+        clientError = nil
+    }
+
+    private func saveClient() {
+        do {
+            try model.youtubeAccount.setClient(id: clientIDDraft, secret: clientSecretDraft)
+            loadDrafts()
+            showClient = false
+        } catch {
+            clientError = error.localizedDescription
         }
     }
 
