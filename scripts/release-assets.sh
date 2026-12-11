@@ -8,10 +8,17 @@
 #   Panda-Stream-<version>-SHA256SUMS.txt   SHA-256 checksums of the files above
 #   TestFlight                              iPad build uploaded to App Store Connect for the public beta
 #
-# Usage: scripts/release-assets.sh [--skip-mac] [--skip-ipa] [--skip-testflight] [--no-upload] [--keep]
+# Usage: scripts/release-assets.sh [--skip-mac] [--skip-ipa] [--skip-testflight] [--no-submit] [--no-upload] [--keep]
 #   --skip-*           leave out one part
+#   --no-submit        upload to TestFlight and set up the group, but don't submit for beta review
 #   --no-upload        build only; do not touch the GitHub release
 #   --keep             keep the build folder (archives, logs) instead of deleting it
+#
+# Version and build numbers live in the Xcode projects: MARKETING_VERSION (the same for both apps)
+# and CURRENT_PROJECT_VERSION, a plain counter per app (1, 2, 3 ...). Each build uses the counter as
+# it is. After a successful App Store Connect upload the script raises that app's counter by one,
+# because Apple never takes the same build number twice for a version; commit that change. When
+# you raise MARKETING_VERSION you may set both counters back to 1.
 #
 # Needs, on the release Mac:
 #   - Config/Signing.local.xcconfig with DEVELOPMENT_TEAM (scripts/setup.sh)
@@ -35,15 +42,16 @@ fail() { printf 'Error: %s\n' "$1" >&2; exit 1; }
 info() { printf '\n==> %s\n' "$1"; }
 note() { printf '    %s\n' "$1"; }
 
-do_mac=true; do_ipa=true; do_tf=true; upload=true; keep=false
+do_mac=true; do_ipa=true; do_tf=true; upload=true; keep=false; submit=true
 for arg in "$@"; do
   case "$arg" in
     --skip-mac) do_mac=false ;;
     --skip-ipa) do_ipa=false ;;
     --skip-testflight) do_tf=false ;;
     --no-upload) upload=false ;;
+    --no-submit) submit=false ;;
     --keep) keep=true ;;
-    -h|--help) sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "unknown option: $arg (try --help)" ;;
   esac
 done
@@ -62,7 +70,15 @@ MAC_VERSION="$(version_of "$ROOT/Apps/StudioSender/StudioSender.xcodeproj/projec
 [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || fail "could not read one MARKETING_VERSION from the iPad project (got '$VERSION')."
 [[ "$VERSION" == "$MAC_VERSION" ]] || fail "the iPad app is $VERSION but the Mac app is $MAC_VERSION. Make them match first."
 TAG="v$VERSION"
-BUILD_NUMBER="$(date -u +%Y%m%d%H%M)"
+IPAD_PROJECT="$ROOT/Apps/StudioDesk/StudioDesk.xcodeproj/project.pbxproj"
+build_of() { sed -nE 's/^[[:space:]]*CURRENT_PROJECT_VERSION = ([0-9]+);/\1/p' "$1" | sort -u; }
+BUILD_NUMBER="$(build_of "$IPAD_PROJECT")"
+[[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]] || fail "could not read one CURRENT_PROJECT_VERSION from the iPad project (got '$BUILD_NUMBER')."
+bump_build() { # bump_build <project.pbxproj>: raises the build counter by one after an upload
+  local next=$(( $(build_of "$1") + 1 ))
+  sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $next;/" "$1"
+  note "Raised the build number in ${1#"$ROOT"/} to $next for the next upload. Commit it."
+}
 
 if [[ -f "$HOME/.appstoreconnect/panda-stream.env" ]]; then
   # shellcheck disable=SC1091
@@ -243,7 +259,7 @@ d=[a for a in json.load(sys.stdin)["data"] if a["attributes"]["bundleId"]==sys.a
   info "TestFlight: archiving with Apple Distribution (build $BUILD_NUMBER)"
   xcb tf-archive -workspace "$ROOT/StudioDesk.xcworkspace" -scheme StudioDesk -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$archive" -derivedDataPath "$WORK/dd-ios" \
-    "${PUBLIC[@]}" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" -allowProvisioningUpdates archive
+    "${PUBLIC[@]}" DEVELOPMENT_TEAM="$TEAM" -allowProvisioningUpdates archive
   cat >"$WORK/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -265,6 +281,7 @@ PLIST
   info "TestFlight: uploading"
   xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" >"$WORK/altool.log" 2>&1 \
     || { tail -n 20 "$WORK/altool.log" >&2; fail "the upload failed."; }
+  bump_build "$IPAD_PROJECT"
 
   info "TestFlight: waiting for Apple to process the build (often 5 to 20 minutes)"
   local build="" state="" i
@@ -311,12 +328,16 @@ d=[g for g in json.load(sys.stdin)["data"] if g["attributes"]["name"]==sys.argv[
   done
   [[ "$added" == true ]] || fail "could not add build $BUILD_NUMBER to the group \"$group_name\". Add it in App Store Connect > TestFlight."
 
+  if [[ "$submit" == false ]]; then
+    note "Not submitted for beta review (--no-submit). Submit it in App Store Connect > TestFlight when ready."
+  else
   info "TestFlight: submitting build $BUILD_NUMBER for beta review"
   if asc POST /v1/betaAppReviewSubmissions "{\"data\":{\"type\":\"betaAppReviewSubmissions\",\"relationships\":{\"build\":{\"data\":{\"type\":\"builds\",\"id\":\"$build\"}}}}}" >/dev/null; then
     note "Submitted. Beta review usually takes a day; testers can join once it is approved."
   else
     note "Not submitted (see above). Usually the beta feedback email or review contact is missing:"
     note "App Store Connect > Panda Stream > TestFlight > Test Information. Then submit the build from the group."
+  fi
   fi
   link="$(asc GET "/v1/betaGroups/$group" | json data.attributes.publicLink)"
   if [[ -n "$link" ]]; then
