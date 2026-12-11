@@ -180,7 +180,7 @@ build_mac() {
   xcrun stapler validate -q "$dmg" || fail "the notarization ticket is not stapled to the DMG."
   spctl -a -vv -t open --context context:primary-signature "$dmg" 2>&1 | sed -E 's/ \([A-Z0-9]{10}\)$//; s/^/    /'
   spctl -a -t open --context context:primary-signature "$dmg" 2>/dev/null || fail "Gatekeeper rejects the DMG."
-  note "OK: $(basename "$dmg")"
+  BUILT+=("$dmg"); note "OK: $(basename "$dmg")"
 }
 
 # 2. iPad: unsigned IPA for sideloading ----------------------------------------------------
@@ -201,7 +201,7 @@ build_ipa() {
   ipa="$OUT/Panda-Stream-$VERSION-sideload.ipa"
   rm -f "$ipa"
   (cd "$WORK/ipa" && /usr/bin/zip -qry -X "$ipa" Payload)
-  note "OK: $(basename "$ipa")"
+  BUILT+=("$ipa"); note "OK: $(basename "$ipa")"
 }
 
 # 3. TestFlight ----------------------------------------------------------------------------
@@ -315,21 +315,24 @@ d=[g for g in json.load(sys.stdin)["data"] if g["attributes"]["name"]==sys.argv[
 }
 
 # 4. Run -----------------------------------------------------------------------------------
-TF_SKIPPED=false; TF_LINK=""
+TF_SKIPPED=false; TF_LINK=""; BUILT=()
 [[ "$do_mac" == true ]] && build_mac
 [[ "$do_ipa" == true ]] && build_ipa
 [[ "$do_tf" == true ]] && build_testflight
 
-info "Checksums"
-SUMS="$OUT/Panda-Stream-$VERSION-SHA256SUMS.txt"
-(cd "$OUT" && find . -maxdepth 1 \( -name '*.dmg' -o -name '*.ipa' \) -exec basename {} \; | sort | xargs shasum -a 256 >"$SUMS")
-sed 's/^/    /' "$SUMS"
+if [[ "$do_mac" == true && "$do_ipa" == true ]]; then
+  info "Checksums"
+  SUMS="$OUT/Panda-Stream-$VERSION-SHA256SUMS.txt"
+  (cd "$OUT" && for f in "${BUILT[@]}"; do shasum -a 256 "$(basename "$f")"; done >"$SUMS")
+  sed 's/^/    /' "$SUMS"
+  BUILT+=("$SUMS")
+elif ((${#BUILT[@]} > 0)); then
+  note "Only part of the files were built, so the checksums file is left as it is. Build everything to refresh it."
+fi
 
 if [[ "$upload" == true ]]; then
-  info "Uploading to the GitHub release $TAG"
-  files=()
-  while IFS= read -r f; do files+=("$f"); done < <(find "$OUT" -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.ipa' -o -name '*SHA256SUMS.txt' \) | sort)
-  gh release upload "$TAG" "${files[@]}" --repo "$REPO" --clobber
+  info "Updating the GitHub release $TAG"
+  if ((${#BUILT[@]} > 0)); then gh release upload "$TAG" "${BUILT[@]}" --repo "$REPO" --clobber; fi
   if [[ -n "$TF_LINK" ]]; then
     body="$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)"
     if [[ "$body" != *"$TF_LINK"* ]]; then
