@@ -24,7 +24,7 @@ struct SettingsView: View {
         let brbPickerTitle = model.beRightBackImage == nil ? "Choose a Be Right Back picture…" : "Change the Be Right Back picture…"
         NavigationStack {
             Form {
-                if model.destination.platform == .youtube, model.youtubeAccount.isAvailable {
+                if model.destination.platform == .youtube {
                     YouTubeAccountSection()
                 }
 
