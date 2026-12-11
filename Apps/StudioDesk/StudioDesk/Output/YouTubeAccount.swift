@@ -4,8 +4,9 @@
 //
 //  The optional Google sign-in: creates the YouTube live event, confirms YouTube receives the
 //  stream and reads its chat. Only the refresh token (and the granted scopes) are kept, in the
-//  Keychain (this device only); access tokens stay in memory. Without a Google client ID
-//  in the build (Config/Secrets.local.xcconfig) the feature is hidden.
+//  Keychain (this device only); access tokens stay in memory. Sign-in uses the user's own
+//  Google OAuth client, entered in Settings and kept in the Keychain. A build can carry a
+//  default client ID (Config/Secrets.local.xcconfig); public builds ship without one.
 //
 
 import Foundation
@@ -20,20 +21,72 @@ final class YouTubeAccount {
     private(set) var channelName: String?
     /// False for sign-ins from before StudioDesk asked to manage live events (read-only).
     private(set) var canManageEvents = false
-    let oauth: GoogleOAuth?
+    private(set) var oauth: GoogleOAuth?
+    /// True when the client comes from Settings rather than the build's default.
+    private(set) var hasOwnClient = false
 
+    /// A usable Google OAuth client is set, so Sign in with Google can be offered.
     var isAvailable: Bool { oauth != nil }
 
     private static let refreshAccount = "google-refresh-token"
     private static let scopeAccount = "google-granted-scope"
+    static let clientIDAccount = "google-client-id"
+    static let clientSecretAccount = "google-client-secret"
     private let keychain: any SecureStore
+    private let defaultClientID: String?
     private var accessToken: (value: String, expires: Date)?
 
+    /// `clientID` is the build's optional default; a client saved in Settings wins over it.
     init(keychain: any SecureStore, clientID: String?) {
         self.keychain = keychain
-        oauth = GoogleOAuth(clientID: clientID)
+        defaultClientID = clientID
+        loadClient()
         isSignedIn = oauth != nil && refreshToken != nil
         canManageEvents = isSignedIn && GoogleOAuth.allowsManaging(storedScope)
+    }
+
+    /// The client ID and secret shown in Settings (the build's default ID when none is saved).
+    var clientID: String { oauth?.clientID ?? "" }
+    var clientSecret: String { oauth?.clientSecret ?? "" }
+
+    /// Saves the user's own Google OAuth client. A different client signs out first, because
+    /// a refresh token only works with the client that issued it.
+    func setClient(id: String, secret: String) throws {
+        guard let new = GoogleOAuth(clientID: id, clientSecret: secret) else { throw ClientError.invalidID }
+        if new.clientID != oauth?.clientID, isSignedIn { signOut() }
+        try keychain.set(Data(new.clientID.utf8), for: Self.clientIDAccount)
+        if let secret = new.clientSecret {
+            try keychain.set(Data(secret.utf8), for: Self.clientSecretAccount)
+        } else {
+            try keychain.remove(Self.clientSecretAccount)
+        }
+        loadClient()
+    }
+
+    /// Forgets the saved client (and signs out), falling back to the build's default, if any.
+    func removeClient() {
+        if isSignedIn { signOut() }
+        try? keychain.remove(Self.clientIDAccount)
+        try? keychain.remove(Self.clientSecretAccount)
+        loadClient()
+    }
+
+    enum ClientError: LocalizedError {
+        case invalidID
+        var errorDescription: String? {
+            "That isn’t a Google OAuth client ID. It ends in .apps.googleusercontent.com."
+        }
+    }
+
+    private func loadClient() {
+        let saved = stored(Self.clientIDAccount)
+        hasOwnClient = GoogleOAuth(clientID: saved) != nil
+        oauth = hasOwnClient ? GoogleOAuth(clientID: saved, clientSecret: stored(Self.clientSecretAccount))
+                             : GoogleOAuth(clientID: defaultClientID)
+    }
+
+    private func stored(_ account: String) -> String? {
+        (try? keychain.data(for: account)).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     /// `authenticate` shows Google's sign-in page and returns the redirect URL
