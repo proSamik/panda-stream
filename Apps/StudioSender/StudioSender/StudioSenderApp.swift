@@ -31,7 +31,7 @@ struct StudioSenderApp: App {
             MenuBarLabel()
                 .environment(controller)
         }
-        .menuBarExtraStyle(.window)
+        .menuBarExtraStyle(.menu)
     }
 }
 
@@ -56,7 +56,15 @@ private struct MenuBarLabel: View {
 /// would lose the Mac. Quit from the menu bar instead.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        AppAppearance.stored().apply()      // before any window or the menu-bar panel draws
+        AppAppearance.stored().apply()      // before any window or the menu-bar menu draws
+        // A menu-bar menu takes the menu bar's look, not the app's. Give it the app's
+        // Appearance setting each time it opens (nil, for System, keeps the menu bar's).
+        NotificationCenter.default.addObserver(self, selector: #selector(menuWillShow(_:)),
+                                               name: NSMenu.didBeginTrackingNotification, object: nil)
+    }
+
+    @objc private func menuWillShow(_ note: Notification) {
+        (note.object as? NSMenu)?.appearance = NSApp.appearance
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
