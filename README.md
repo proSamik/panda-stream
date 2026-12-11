@@ -115,9 +115,10 @@ iPad with the Mac again once, enter your stream key again, and then delete the o
 
 ### iPad: TestFlight (easiest)
 
-Panda Stream is in public beta on TestFlight. Every TestFlight build first goes through Apple's beta review,
-which usually takes a day, so the public link is added here and to the release notes once the first build is
-approved. Install TestFlight from the App Store, open the link on the iPad and tap **Accept**, then **Install**.
+Panda Stream is in public beta on TestFlight: **<https://testflight.apple.com/join/Yv1tAyzA>**. Every TestFlight
+build first goes through Apple's beta review, which usually takes a day, so until the first build is approved the
+link says the beta isn't accepting testers yet. Install TestFlight from the App Store, open the link on the iPad and
+tap **Accept**, then **Install**.
 TestFlight builds stop working after 90 days; a newer build replaces them.
 
 ### iPad: sideload the IPA
