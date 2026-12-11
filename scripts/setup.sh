@@ -81,7 +81,7 @@ if [[ ! -f "$SIGNING" || "$force" == true ]]; then
   if [[ -z "$prefix" ]]; then
     info ""
     info "Bundle ID prefix: a reverse-domain name that makes your app IDs unique, like com.yourname."
-    info "The apps become <prefix>.PandaStream. Do not use app.subclip, which belongs to the official apps."
+    info "The apps become <prefix>.pandastream (iPad) and <prefix>.pandastream.sender (Mac). Do not use com.prosamik, which belongs to the official apps."
     read -r -p "Bundle ID prefix [$default_prefix]: " prefix
     prefix="${prefix:-$default_prefix}"
   fi
@@ -98,7 +98,7 @@ DEVELOPMENT_TEAM = $team
 CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development
 BUNDLE_ID_PREFIX = $prefix
 CONF
-  info "Wrote Config/Signing.local.xcconfig (team $team, apps will be $prefix.PandaStream)."
+  info "Wrote Config/Signing.local.xcconfig (team $team, apps will be $prefix.pandastream and $prefix.pandastream.sender)."
 fi
 
 # 3. Optional secrets -------------------------------------------------------------------
