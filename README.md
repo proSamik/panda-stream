@@ -261,7 +261,7 @@ It does not relax any security rule.
 | `Apps/StudioDesk` | iPadOS app, Panda Stream (Xcode App template), unit + UI tests |
 | `Config/Signing.xcconfig` | Shared settings, no team IDs; includes your git-ignored local file |
 | `docs/BRIEF.md` | Build brief, protocol tables and as-built amendments |
-| `scripts/release-assets.sh` | Maintainers: builds the release DMG, sideload IPA and TestFlight build and attaches them to the GitHub release |
+| `scripts/release-assets.sh` | Maintainers: builds the release DMG, sideload IPA and TestFlight build and attaches them to the GitHub release. Build numbers are plain counters (`CURRENT_PROJECT_VERSION`) in each Xcode project; the script raises them after each App Store Connect upload |
 
 The code keeps its original names (StudioDesk, StudioSender, StudioKit) for targets, schemes and folders. The apps
 themselves are called Panda Stream (iPad) and Panda Stream Sender (Mac).
