@@ -18,7 +18,7 @@
 	<key>StudioDeskYouTubeStreamKey</key>
 	<string>$(STUDIODESK_YOUTUBE_STREAM_KEY)</string>
 	<!-- Optional Google OAuth client (iOS type) for YouTube live events (create, check, end).
-	     Not a secret, but empty in public builds until the consent screen is verified; empty hides the feature. -->
+	     Optional default for your own builds; empty in public builds, where users enter their own client in Settings. -->
 	<key>StudioDeskGoogleClientID</key>
 	<string>$(STUDIODESK_GOOGLE_CLIENT_ID)</string>
 	<!-- Uses only Apple's built-in cryptography (CryptoKit, TLS for RTMPS) — exempt. -->
