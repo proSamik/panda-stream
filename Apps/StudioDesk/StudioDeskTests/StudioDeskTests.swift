@@ -545,6 +545,39 @@ struct YouTubeIngestTests {
         #expect(try store.data(for: "google-refresh-token") == nil)
     }
 
+    @Test func clientSecretIsOptionalAndOnlySentWhenSet() {
+        #expect(GoogleOAuth(clientID: "bad id.apps.googleusercontent.com") == nil)
+        let plain = GoogleOAuth(clientID: clientID, clientSecret: "  ")
+        #expect(plain?.clientSecret == nil)
+        #expect(plain?.withSecret(["a": "1"]) == ["a": "1"])
+        let withSecret = GoogleOAuth(clientID: clientID, clientSecret: " s3 ")
+        #expect(withSecret?.withSecret(["a": "1"]) == ["a": "1", "client_secret": "s3"])
+        #expect(withSecret?.authorizationRequest().url.absoluteString.contains("s3") == false)
+    }
+
+    @MainActor @Test func ownClientIsSavedInTheKeychainAndWinsOverTheBuildDefault() throws {
+        let store = InMemorySecureStore()
+        let account = YouTubeAccount(keychain: store, clientID: nil)
+        #expect(!account.isAvailable && !account.hasOwnClient)
+        #expect(throws: YouTubeAccount.ClientError.self) { try account.setClient(id: "nope", secret: "") }
+        try account.setClient(id: " 999-own.apps.googleusercontent.com ", secret: "sec")
+        #expect(account.isAvailable && account.hasOwnClient)
+        #expect(account.oauth?.callbackScheme == "com.googleusercontent.apps.999-own")
+        let reopened = YouTubeAccount(keychain: store, clientID: clientID)
+        #expect(reopened.clientID == "999-own.apps.googleusercontent.com" && reopened.clientSecret == "sec")
+
+        try store.set(Data("refresh".utf8), for: "google-refresh-token")
+        let signedIn = YouTubeAccount(keychain: store, clientID: nil)
+        #expect(signedIn.isSignedIn)
+        try signedIn.setClient(id: "999-own.apps.googleusercontent.com", secret: "")   // same client: stays signed in
+        #expect(signedIn.isSignedIn && signedIn.clientSecret.isEmpty)
+        try signedIn.setClient(id: "777-other.apps.googleusercontent.com", secret: "")  // another client: signs out
+        #expect(!signedIn.isSignedIn)
+        signedIn.removeClient()
+        #expect(!signedIn.isAvailable)
+        #expect(try store.data(for: YouTubeAccount.clientIDAccount) == nil)
+    }
+
     @MainActor @Test func managingNeedsTheYouTubeScope() throws {
         #expect(GoogleOAuth.allowsManaging("https://www.googleapis.com/auth/youtube"))
         #expect(GoogleOAuth.allowsManaging("openid https://www.googleapis.com/auth/youtube.force-ssl"))
