@@ -25,7 +25,12 @@ struct StudioDeskApp: App {
                 .onChange(of: appearance) { _, new in new.apply() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.agent?.resume() } else { model.willResignActive() }
+            if phase == .active {
+                model.agent?.resume()
+                model.didBecomeActive()
+            } else {
+                model.willResignActive()
+            }
         }
     }
 }
