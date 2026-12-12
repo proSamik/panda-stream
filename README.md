@@ -63,7 +63,7 @@ Measured on real hardware on 8 Dec 2026, during private YouTube test streams: a 
 | CPU, as share of all cores | 1.3–3.5 % of 8 cores | ~1.9 % of 9 cores ¹ |
 | Video | screen 31–50 fps, camera 29–30 fps (one dip to 19) | composites at 30 fps |
 | Mac to iPad round trip | 9–33 ms | |
-| Output | | 5.5–6.5 Mbps RTMPS, **0 dropped frames** |
+| Output | | 6, 10 or 15 Mbps video (set in Settings, Destination), **0 dropped frames**; measured 6.00, 10.01 and 15.01 Mbps |
 | Wi-Fi between devices | ~21 Mbps | |
 
 ¹ Measured with Instruments while the iPad was compositing the Mac screen and camera without streaming. When live,
