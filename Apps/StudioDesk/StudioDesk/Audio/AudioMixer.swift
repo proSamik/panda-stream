@@ -7,6 +7,10 @@
 //    Mac mic    ─▶ delay ─▶ gain ─┼─▶ program ─▶ (tap → publisher) ─▶ main mixer (muted: no feedback)
 //    Mac system ─▶ delay ─▶ gain ─┘
 //  Per-input gain, mute, level meters and a ±200 ms lip-sync offset (Mac vs. iPad sources).
+//  iPadOS stops the engine when the app goes to the background, on an interruption (a call,
+//  Siri) and when the audio route changes; it never restarts it. A stopped engine means no
+//  program audio, so the stream would carry no audio track at all. `ensureRunning()` restarts
+//  it, and the mixer calls it itself after interruptions, route changes and media resets.
 //
 
 @preconcurrency import AVFoundation
@@ -85,6 +89,7 @@ nonisolated final class AudioMixer: @unchecked Sendable {
     private let lock = NSLock()
     private var storedLevels = Levels()
     private var isRunning = false
+    private var observers: [NSObjectProtocol] = []
 
     /// Mixed program audio for the publisher, called on an audio thread.
     var onProgramAudio: (@Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void)?
@@ -93,21 +98,11 @@ nonisolated final class AudioMixer: @unchecked Sendable {
 
     func start() throws {
         guard !isRunning else { return }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetoothA2DP])
-        try session.setPreferredSampleRate(AACFormat.sampleRate)
-        // Prefer a USB microphone (the webcam's) over the built-in one.
-        if let usb = session.availableInputs?.first(where: { $0.portType == .usbAudio }) {
-            try? session.setPreferredInput(usb)
-        }
-        try session.setActive(true)
+        try activateSession()
 
         [macSystemPlayer, macMicPlayer, program].forEach(engine.attach)
         channels.values.forEach { engine.attach($0.delay); engine.attach($0.gain) }
-        let micFormat = engine.inputNode.outputFormat(forBus: 0)
-        if micFormat.sampleRate > 0 {
-            connect(engine.inputNode, as: .iPadMic, format: micFormat)
-        }
+        connectMicrophone()
         connect(macMicPlayer, as: .macMic, format: AACFormat.pcm)
         connect(macSystemPlayer, as: .macSystem, format: AACFormat.pcm)
         engine.connect(program, to: engine.mainMixerNode, format: AACFormat.pcm)
@@ -120,14 +115,37 @@ nonisolated final class AudioMixer: @unchecked Sendable {
         macSystemPlayer.play()
         macMicPlayer.play()
         isRunning = true
+        observeSystemEvents()
     }
 
     func stop() {
         guard isRunning else { return }
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers.removeAll()
         program.removeTap(onBus: 0)
         channels.values.forEach { $0.gain.removeTap(onBus: 0) }
         engine.stop()
         isRunning = false
+    }
+
+    /// Whether the engine is producing program audio right now.
+    var isEngineRunning: Bool { engine.isRunning }
+
+    /// Restarts the engine if iPadOS stopped it (background, interruption, route change).
+    /// Safe to call at any time; does nothing before `start()` or while it is running.
+    func ensureRunning() {
+        guard isRunning, !engine.isRunning else { return }
+        do {
+            try activateSession()
+            // The microphone's format can change with the route (USB webcam unplugged, AirPods).
+            connectMicrophone()
+            engine.prepare()
+            try engine.start()
+            macSystemPlayer.play()
+            macMicPlayer.play()
+        } catch {
+            // Still blocked (for example a call is active): the next event or foreground retries.
+        }
     }
 
     func setVolume(_ input: Input, gain: Float, muted: Bool) {
@@ -149,6 +167,46 @@ nonisolated final class AudioMixer: @unchecked Sendable {
     }
 
     // MARK: - Private
+
+    private func activateSession() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        try session.setPreferredSampleRate(AACFormat.sampleRate)
+        // Prefer a USB microphone (the webcam's) over the built-in one.
+        if session.preferredInput == nil, let usb = session.availableInputs?.first(where: { $0.portType == .usbAudio }) {
+            try? session.setPreferredInput(usb)
+        }
+        try session.setActive(true)
+    }
+
+    /// (Re)connects the iPad microphone with its current format; skipped when there is no input.
+    private func connectMicrophone() {
+        guard let channel = channels[.iPadMic] else { return }
+        let micFormat = engine.inputNode.outputFormat(forBus: 0)
+        engine.disconnectNodeOutput(engine.inputNode)
+        guard micFormat.sampleRate > 0, micFormat.channelCount > 0 else { return }
+        engine.connect(engine.inputNode, to: channel.delay, format: micFormat)
+        if engine.outputConnectionPoints(for: channel.delay, outputBus: 0).isEmpty {
+            connect(engine.inputNode, as: .iPadMic, format: micFormat)
+        }
+    }
+
+    private func observeSystemEvents() {
+        let center = NotificationCenter.default
+        let restart: @Sendable (Notification) -> Void = { [weak self] _ in
+            // Let iPadOS finish the change before starting again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.ensureRunning() }
+        }
+        observers = [
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil, using: restart),
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] note in
+                let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+                guard type == .ended else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.ensureRunning() }
+            },
+            center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: nil, using: restart),
+        ]
+    }
 
     private func connect(_ source: AVAudioNode, as input: Input, format: AVAudioFormat) {
         guard let channel = channels[input] else { return }
