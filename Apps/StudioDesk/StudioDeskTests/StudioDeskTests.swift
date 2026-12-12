@@ -255,6 +255,12 @@ struct OutputTests {
     @Test func qualityPresetsAreValid() {
         for preset in QualityPreset.allCases { #expect(preset.config.validated() == preset.config) }
     }
+
+    @Test func streamBitrateFollowsThePlatform() {
+        #expect(StreamBitrate.recommended(for: .twitch) == .mbps6)
+        #expect(StreamBitrate.recommended(for: .youtube) == .mbps10)
+        #expect(StreamBitrate.recommended(for: .custom) == .mbps10)
+    }
 }
 
 struct SourceChoiceTests {
