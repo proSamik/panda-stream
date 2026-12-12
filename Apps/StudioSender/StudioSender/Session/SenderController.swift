@@ -113,7 +113,7 @@ final class SenderController {
     }
 
     func togglePrivacy() {
-        Task { await setPrivacy(!isPrivate) }
+        Task { await captureQueue.run { [weak self] in guard let self else { return }; await setPrivacy(!isPrivate) } }
     }
 
     // MARK: - Endpoint
@@ -173,12 +173,12 @@ final class SenderController {
             await sendSources()
         case let .selectSource(newSelection):
             selection = newSelection
-            await applySource()
+            await captureQueue.run { [weak self] in await self?.applySource() }
         case let .setVideoConfig(newConfig):
             config = newConfig.validated()
             abr.reset(cap: config.bitrate)
             bitrate = config.bitrate
-            if isCapturing { try? await capture?.update(config: config) }
+            await captureQueue.run { [weak self] in await self?.applyConfig() }
         case .start:
             iPadWantsStream = true
             await syncCapture()
@@ -186,7 +186,7 @@ final class SenderController {
             iPadWantsStream = false
             await syncCapture()
         case let .privacy(enabled):
-            await setPrivacy(enabled)
+            await captureQueue.run { [weak self] in await self?.setPrivacy(enabled) }
         case let .requestKeyframe(kind):
             if kind == .cameraVideo { cameraCapture?.forceKeyframe() } else { capture?.forceKeyframe() }
         case .listDevices:
@@ -235,6 +235,20 @@ final class SenderController {
             displayInfoBox?.value = DisplayInfo(width: Int(resolved.pixelSize.width), height: Int(resolved.pixelSize.height),
                                                 scale: resolved.scale)
             if isCapturing { try await capture?.update(source: resolved) }
+        } catch {
+            sendError(.captureFailed, error.localizedDescription)
+        }
+    }
+
+    /// A new quality from the iPad restarts a running capture with it. Runs on `captureQueue`, so it
+    /// can't overlap a stop or start for a reconnecting iPad. Unserialized, the iPad's quality (sent
+    /// first on every connect) could restart a capture that was still stopping, and the following
+    /// start then opened a second screen stream that failed with "Start stream failed" while the
+    /// first one kept streaming.
+    private func applyConfig() async {
+        guard isCapturing, let capture else { return }
+        do {
+            try await capture.update(config: config)
         } catch {
             sendError(.captureFailed, error.localizedDescription)
         }
@@ -302,11 +316,12 @@ final class SenderController {
         return capture
     }
 
+    /// Runs on `captureQueue` (it starts and stops the screen stream).
     private func setPrivacy(_ enabled: Bool) async {
         isPrivate = enabled
         input?.sourceFrame = enabled ? nil : source?.frame
         try? await capture?.setPrivacy(enabled)
-        await syncCameraCapture()
+        await reconcileCamera()
         broadcastState()
     }
 
