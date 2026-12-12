@@ -98,6 +98,19 @@ final class StudioModel {
         }
     }
     private static let destinationPreference = StoredPreference<StreamDestination>(key: "streamDestination.v1")
+    /// Video bitrate chosen per platform (raw value by platform); unset means the platform's recommendation.
+    private var streamBitrates: [String: Int] = [:] {
+        didSet { Self.bitratePreference.save(streamBitrates) }
+    }
+    private static let bitratePreference = StoredPreference<[String: Int]>(key: "streamBitrate.v1")
+    /// Video bitrate of the stream for the current platform; used from the next Go Live.
+    var streamBitrate: StreamBitrate {
+        get {
+            streamBitrates[destination.platform.rawValue].flatMap(StreamBitrate.init(rawValue:))
+                ?? .recommended(for: destination.platform)
+        }
+        set { streamBitrates[destination.platform.rawValue] = newValue.rawValue }
+    }
     private(set) var hasStreamKey = false
     private(set) var publishState: Publisher.State = .idle
     private(set) var liveSince: Date?
@@ -240,6 +253,7 @@ final class StudioModel {
         cameraView = MetalLayerView(device: compositor?.device, drawableSize: CGSize(width: 960, height: 540))
         programView = MetalLayerView(device: compositor?.device)
         destination = Self.destinationPreference.load() ?? destination
+        streamBitrates = Self.bitratePreference.load() ?? [:]
         youtubeEventSettings = Self.youtubeEventPreference.load() ?? youtubeEventSettings
         if !isUITesting { seedLocalStreamKey() }
         refreshKeyState()
@@ -569,11 +583,12 @@ final class StudioModel {
         youtubeEvent = nil
         youtubeEventProblem = nil
         let url = destination.url
+        let bitRate = streamBitrate.rawValue
         guard destination.platform == .youtube, youtubeAccount.canManageEvents else {
             if destination.platform == .youtube, youtubeAccount.isSignedIn {
                 youtubeEventProblem = YouTubeEvents.Failure.needsPermission.errorDescription
             }
-            publisher.start(url: url, key: key)
+            publisher.start(url: url, key: key, bitRate: bitRate)
             checkYouTubeIngest()
             return
         }
@@ -590,7 +605,7 @@ final class StudioModel {
             isPreparingYouTubeEvent = false
             youtubeEvent = event
             youtubeEventProblem = problem
-            publisher.start(url: url, key: key)
+            publisher.start(url: url, key: key, bitRate: bitRate)
             checkYouTubeIngest()
             if let event {
                 let account = youtubeAccount
