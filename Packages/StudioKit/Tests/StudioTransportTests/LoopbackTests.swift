@@ -48,9 +48,11 @@ struct LoopbackTests {
                          ipadTrust: TrustStore = TrustStore(store: InMemorySecureStore()),
                          ipadIdentity: DeviceIdentity = .ephemeral(),
                          macIdentity: DeviceIdentity = .ephemeral(),
+                         confirmationGrace: TimeInterval = 2,
                          existing: SenderEndpoint? = nil) async throws -> Rig {
         let sender = existing ?? SenderEndpoint(identity: macIdentity, trust: macTrust,
-                                                configuration: .init(deviceName: "Test Mac", advertise: false))
+                                                configuration: .init(deviceName: "Test Mac", advertise: false,
+                                                                     peerConfirmationGrace: confirmationGrace))
         let rig: Rig
         if existing == nil {
             sender.displayInfo = { DisplayInfo(width: 2_560, height: 1_440, scale: 2) }
@@ -76,6 +78,7 @@ struct LoopbackTests {
     }
 
     private func isConnected(_ s: ReceiverState) -> Bool { if case .connected = s { true } else { false } }
+    private func isPending(_ e: SenderEvent) -> Bool { if case .peerConfirmationPending = e { true } else { false } }
 
     @Test func firstPairingNeedsBothSidesThenStreams() async throws {
         let rig = try await makeRig()
@@ -114,10 +117,38 @@ struct LoopbackTests {
         try macTrust.trust(TrustedDevice(publicKey: ipad.publicKey, name: "Test iPad"))
         try ipadTrust.trust(TrustedDevice(publicKey: mac.publicKey, name: "Test Mac"))
 
-        let rig = try await makeRig(macTrust: macTrust, ipadTrust: ipadTrust, ipadIdentity: ipad, macIdentity: mac)
+        let rig = try await makeRig(macTrust: macTrust, ipadTrust: ipadTrust, ipadIdentity: ipad, macIdentity: mac,
+                                    confirmationGrace: 0.3)
         defer { rig.sender.stop(); rig.receiver.cancel() }
         #expect(await rig.states.wait { $0.contains(where: isConnected) })
         #expect(!rig.senderEvents.all.contains { if case .pairingRequested = $0 { true } else { false } })
+        // Both sides trust each other, so the Mac never reports a pending code.
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(!rig.senderEvents.all.contains(where: isPending))
+    }
+
+    /// The Mac still trusts the iPad, but the iPad lost its trust in the Mac (reinstall, other
+    /// signing): the iPad shows a code and waits. The Mac must say so and show the same code,
+    /// not "connected", until the user taps Codes Match on the iPad.
+    @Test func macReportsWhenTheIPadAsksToPairAgain() async throws {
+        let ipad = DeviceIdentity.ephemeral(), mac = DeviceIdentity.ephemeral()
+        let macTrust = TrustStore(store: InMemorySecureStore())
+        try macTrust.trust(TrustedDevice(publicKey: ipad.publicKey, name: "Test iPad"))
+
+        let rig = try await makeRig(macTrust: macTrust, ipadIdentity: ipad, macIdentity: mac, confirmationGrace: 0.3)
+        defer { rig.sender.stop(); rig.receiver.cancel() }
+
+        #expect(await rig.senderEvents.wait { $0.contains(where: isPending) })
+        let macCode = rig.senderEvents.all.lazy.compactMap { if case let .peerConfirmationPending(_, code) = $0 { code } else { nil } }.first
+        let ipadCode = rig.states.all.lazy.compactMap { if case let .pairing(code, _, _, _) = $0 { code } else { nil } }.first
+        #expect(macCode != nil && macCode == ipadCode)
+        #expect(!rig.senderEvents.all.contains { if case .pairingRequested = $0 { true } else { false } })
+        #expect(!rig.states.all.contains(where: isConnected))
+
+        rig.receiver.confirmPairing()
+        #expect(await rig.states.wait { $0.contains(where: isConnected) })
+        #expect(await rig.senderEvents.wait { $0.contains { if case .peerConfirmed = $0 { true } else { false } } })
+        #expect(rig.ipadTrust.devices.count == 1)
     }
 
     @Test func deniedPairingDisconnects() async throws {
