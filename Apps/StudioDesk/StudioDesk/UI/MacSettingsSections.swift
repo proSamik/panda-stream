@@ -31,7 +31,7 @@ struct MacSettingsSections: View {
                     Button("Refresh Sources", systemImage: "arrow.clockwise") { model.refreshSources() }
                     Toggle("Privacy (black screen)", isOn: Binding(get: { model.isMacPrivate }, set: { model.setMacPrivacy($0) }))
                         .accessibilityIdentifier("macPrivacy")
-                    Picker("Quality", selection: $model.quality) {
+                    Picker("Mac to iPad quality", selection: $model.quality) {
                         ForEach(QualityPreset.allCases) { Text($0.title).tag($0) }
                     }
                     .onChange(of: model.quality) { model.applyQuality() }
@@ -42,7 +42,7 @@ struct MacSettingsSections: View {
                 } header: {
                     Text("Screen crop")
                 } footer: {
-                    Text("Drag the corners to stream only part of the Mac screen. Zoom, Follow and the magnifier stay inside the crop.")
+                    Text("Drag the corners to stream only part of the Mac screen. To move the crop, touch and hold inside it, then drag. Zoom, Follow and the magnifier stay inside the crop.")
                 }
             }
             Section {
