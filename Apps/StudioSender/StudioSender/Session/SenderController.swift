@@ -23,6 +23,8 @@ final class SenderController {
         case starting
         case waitingForIPad
         case connected(String)
+        /// This Mac trusts the iPad, but the iPad is still showing its pairing code.
+        case iPadConfirmingCode(name: String, code: String)
         case streaming(String)
         case failed(String)
 
@@ -31,6 +33,7 @@ final class SenderController {
             case .starting: "Starting…"
             case .waitingForIPad: "Waiting for iPad"
             case let .connected(name): "Connected to \(name)"
+            case let .iPadConfirmingCode(name, _): "\(name) wants to pair again"
             case let .streaming(name): "Streaming to \(name)"
             case let .failed(message): message
             }
@@ -158,6 +161,11 @@ final class SenderController {
             systemAudio = true
             Task { await syncCapture() }
             status = .waitingForIPad
+        case let .peerConfirmationPending(name, code):
+            status = .iPadConfirmingCode(name: name, code: code)
+            NSApp.activate()
+        case .peerConfirmed:
+            if let name = connectedName { status = isCapturing ? .streaming(name) : .connected(name) }
         case .mediaPathReady:
             break
         case let .command(message):
