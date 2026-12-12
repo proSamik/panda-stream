@@ -18,8 +18,6 @@ is the command center where every input is mixed, and the final program goes out
 > 1. Install [TestFlight](https://apps.apple.com/app/testflight/id899247664) from the App Store.
 > 2. Open the link on the iPad, tap **Accept**, then **Install**.
 > 3. On the Mac, install `Panda-Stream-Sender-<version>.dmg` from the [latest release](https://github.com/proSamik/panda-stream/releases/latest), open it and pair.
->
-> Until Apple approves the beta build (usually within a day), the link says the beta isn't accepting testers yet.
 
 > Want to mirror and control your iPhone or iPad from the Mac instead? See [Mirror Howl](https://github.com/proSamik/mirror-howl).
 
@@ -123,10 +121,8 @@ iPad with the Mac again once, enter your stream key again, and then delete the o
 
 ### iPad: TestFlight (easiest)
 
-Panda Stream is in public beta on TestFlight: **<https://testflight.apple.com/join/Yv1tAyzA>**. Every TestFlight
-build first goes through Apple's beta review, which usually takes a day, so until the first build is approved the
-link says the beta isn't accepting testers yet. Install TestFlight from the App Store, open the link on the iPad and
-tap **Accept**, then **Install**.
+Panda Stream is in public beta on TestFlight: **<https://testflight.apple.com/join/Yv1tAyzA>**. Install TestFlight
+from the App Store, open the link on the iPad and tap **Accept**, then **Install**.
 TestFlight builds stop working after 90 days; a newer build replaces them.
 
 ### iPad: sideload the IPA
