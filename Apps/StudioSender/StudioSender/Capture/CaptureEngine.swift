@@ -132,7 +132,8 @@ nonisolated final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegat
 
     private func startStream() async throws {
         guard let (filter, configuration) = await perform({ () -> (SCContentFilter, SCStreamConfiguration)? in
-            guard let source = self.source, let encoder = self.encoder else { return nil }
+            // One screen stream at a time: a second one for the same source fails to start.
+            guard self.stream == nil, let source = self.source, let encoder = self.encoder else { return nil }
             return (source.filter, Self.streamConfiguration(width: encoder.config.width, height: encoder.config.height,
                                                             fps: encoder.config.fps, audio: self.capturesSystemAudio))
         }) else { return }
