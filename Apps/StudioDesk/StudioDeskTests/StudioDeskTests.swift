@@ -283,6 +283,15 @@ struct SourceChoiceTests {
         #expect(SourceChoices.resolve(nil, available: devices.cameras, fallback: fallback) == fallback)
     }
 
+    /// A reconnect lists the Mac's devices again; that must never change the camera on screen.
+    @Test func reconnectKeepsTheCameraOnScreen() {
+        #expect(SourceChoices.camera(keeping: nil, devices: devices) == .iPad(id: nil))   // iPad camera stays
+        #expect(SourceChoices.camera(keeping: .iPad(id: "front"), devices: devices) == .iPad(id: "front"))
+        #expect(SourceChoices.camera(keeping: .mac(id: "dji"), devices: devices) == .mac(id: "dji"))
+        #expect(SourceChoices.camera(keeping: .off, devices: devices) == .off)
+        #expect(SourceChoices.camera(keeping: .mac(id: "unplugged"), devices: devices) == .mac(id: "facetime"))
+    }
+
     @Test func onlyTheChosenMicrophoneIsHeard() {
         #expect(SourceChoices.microphoneVolumes(choice: .mac(id: "mic"), gain: 0.8, muted: false) == (iPad: 0, mac: 0.8))
         #expect(SourceChoices.microphoneVolumes(choice: .iPad(id: nil), gain: 0.8, muted: false) == (iPad: 0.8, mac: 0))
