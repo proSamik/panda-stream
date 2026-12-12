@@ -68,8 +68,15 @@ struct SettingsView: View {
                         LabeledContent("Server", value: model.destination.url)
                     }
                     validationLabel
+                    Picker("Video bitrate", selection: $model.streamBitrate) {
+                        ForEach(StreamBitrate.allCases) { Text($0.title).tag($0) }
+                    }
+                    .disabled(model.isOnAir)
+                    .accessibilityIdentifier("streamBitratePicker")
                 } header: {
                     Text("Destination")
+                } footer: {
+                    Text("The stream is sent at 1080p, 30 fps. Twitch recommends 6 Mbps or less, YouTube 10 Mbps. A higher bitrate looks sharper but needs a faster upload. It applies from the next Go Live.")
                 }
 
                 MacSettingsSections()
