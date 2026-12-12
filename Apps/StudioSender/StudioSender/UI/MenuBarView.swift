@@ -23,6 +23,10 @@ struct MenuBarView: View {
             Text("Bitrate: \(controller.bitrate > 0 ? "\(controller.bitrate / 1_000_000) Mbps" : "—")")
             Text("Loss: \(String(format: "%.1f %%", controller.lossPercent))")
 
+            if case let .iPadConfirmingCode(_, code) = controller.status {
+                Text("Check the iPad shows \(code), then tap Codes Match there")
+            }
+
             if let request = controller.pairingRequest {
                 Divider()
                 // No Return-key shortcut: a stray keypress must never approve a pairing.
@@ -59,6 +63,7 @@ extension SenderController {
         switch status {
         case .streaming: return "record.circle"
         case .connected: return "ipad.landscape"
+        case .iPadConfirmingCode: return "lock.shield"
         case .failed: return "exclamationmark.triangle"
         default: return "rectangle.on.rectangle"
         }
