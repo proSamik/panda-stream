@@ -36,6 +36,13 @@ nonisolated enum SourceChoices {
         return mac.map { .mac(id: $0.id) } ?? .iPad(id: nil)
     }
 
+    /// The camera once the Mac lists its devices (on every connect and reconnect). The user's
+    /// choice is kept; with no choice yet, the iPad camera already on screen is kept rather than
+    /// switching to the Mac's. Only a remembered Mac camera that is no longer there falls back.
+    static func camera(keeping choice: DeviceChoice?, devices: DeviceList) -> DeviceChoice {
+        resolve(choice ?? .iPad(id: nil), available: devices.cameras, fallback: defaultCamera(from: devices))
+    }
+
     /// A remembered Mac device that is no longer connected falls back to the default.
     static func resolve(_ choice: DeviceChoice?, available devices: [CaptureDeviceInfo],
                         fallback: DeviceChoice) -> DeviceChoice {
