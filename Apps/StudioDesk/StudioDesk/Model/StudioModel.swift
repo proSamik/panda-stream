@@ -510,7 +510,7 @@ final class StudioModel {
 
     private func devicesArrived(_ list: DeviceList) {
         macDevices = list
-        let camera = SourceChoices.resolve(cameraChoice, available: list.cameras, fallback: SourceChoices.defaultCamera(from: list))
+        let camera = SourceChoices.camera(keeping: cameraChoice, devices: list)
         if camera != cameraChoice { chooseCamera(camera) }
         let microphone = SourceChoices.resolve(micChoice, available: list.microphones, fallback: .iPad(id: nil))
         if microphone != micChoice { chooseMicrophone(microphone) }
@@ -577,6 +577,7 @@ final class StudioModel {
 
     func goLive() {
         guard canGoLive, !isOnAir, let key = keys.key(for: destination) else { return }
+        audio.ensureRunning()   // no running engine = no audio track in the stream
         liveSince = .now
         UIApplication.shared.isIdleTimerDisabled = true
         if !chat.isRunning { chat.start() }   // comments appear as soon as the stream is up
@@ -666,6 +667,12 @@ final class StudioModel {
     }
 
     /// Called when the app is about to leave the foreground.
+    /// Back in the foreground: iPadOS stopped the audio engine while the app was away.
+    func didBecomeActive() {
+        guard !isUITesting else { return }
+        audio.ensureRunning()
+    }
+
     func willResignActive() {
         if isLive { showBanner("Stay in Panda Stream while live — iPadOS pauses the camera and network in the background.") }
     }
