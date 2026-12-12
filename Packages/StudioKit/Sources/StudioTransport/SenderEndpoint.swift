@@ -21,12 +21,17 @@ public struct SenderEndpointConfiguration: Sendable {
     public var pairingTimeout: TimeInterval
     /// Seconds a connection may take to finish the handshake.
     public var handshakeTimeout: TimeInterval
+    /// Seconds an authorised iPad may stay silent before the Mac reports that it is still waiting
+    /// for its user to confirm the pairing code (a trusted iPad starts within milliseconds).
+    public var peerConfirmationGrace: TimeInterval
 
-    public init(deviceName: String, advertise: Bool = true, pairingTimeout: TimeInterval = 60, handshakeTimeout: TimeInterval = 10) {
+    public init(deviceName: String, advertise: Bool = true, pairingTimeout: TimeInterval = 60, handshakeTimeout: TimeInterval = 10,
+                peerConfirmationGrace: TimeInterval = 2) {
         self.deviceName = deviceName
         self.advertise = advertise
         self.pairingTimeout = pairingTimeout
         self.handshakeTimeout = handshakeTimeout
+        self.peerConfirmationGrace = peerConfirmationGrace
     }
 }
 
@@ -46,6 +51,12 @@ public enum SenderEvent: Sendable {
     case pairingRequested(PairingRequest)
     case pairingResolved
     case clientConnected(name: String)
+    /// This Mac trusts the iPad, but the iPad has not started the session: it is still asking its
+    /// user to check `code` (it no longer trusts this Mac, for example after a reinstall). Show the
+    /// code so the user can compare it with the iPad and tap Codes Match there.
+    case peerConfirmationPending(name: String, code: String)
+    /// The iPad started the session after `peerConfirmationPending`.
+    case peerConfirmed
     case clientDisconnected
     case mediaPathReady
     /// Any authorised, non-transport message from the iPad.
@@ -64,6 +75,10 @@ public final class SenderEndpoint: @unchecked Sendable {
         var lastBindSeq: UInt32?
         var media: NWConnection?
         var timeout: DispatchWorkItem?
+        /// True once the authorised iPad has sent anything: it trusts this Mac and is using the session.
+        var peerActive = false
+        var peerConfirmationNotice: DispatchWorkItem?
+        var reportedPendingConfirmation = false
 
         init(control: ControlConnection, handshake: ServerHandshake) {
             self.control = control
@@ -227,6 +242,7 @@ public final class SenderEndpoint: @unchecked Sendable {
     }
 
     private func handle(_ message: ControlMessage, from session: Session) {
+        if session.authorized { markPeerActive(session) }
         do {
             switch message {
             case let .hello(hello):
@@ -303,6 +319,23 @@ public final class SenderEndpoint: @unchecked Sendable {
         session.inboundMedia = keys.makeInboundMediaCipher()
         session.control.send(.sessionReady(SessionInfo(mediaPort: mediaPort ?? 0, display: displayInfo())))
         onEvent?(.clientConnected(name: keys.peerName))
+        // An iPad that trusts this Mac answers at once (key-frame request, UDP bind). Silence means it
+        // is still showing its pairing code, so say that instead of a plain "connected".
+        let notice = DispatchWorkItem { [weak self, weak session] in
+            guard let self, let session, active === session, !session.peerActive else { return }
+            session.reportedPendingConfirmation = true
+            onEvent?(.peerConfirmationPending(name: keys.peerName, code: keys.pairingCode))
+        }
+        session.peerConfirmationNotice = notice
+        queue.asyncAfter(deadline: .now() + configuration.peerConfirmationGrace, execute: notice)
+    }
+
+    private func markPeerActive(_ session: Session) {
+        guard !session.peerActive else { return }
+        session.peerActive = true
+        session.peerConfirmationNotice?.cancel()
+        session.peerConfirmationNotice = nil
+        if session.reportedPendingConfirmation, active === session { onEvent?(.peerConfirmed) }
     }
 
     private func scheduleTimeout(for session: Session, after seconds: TimeInterval) {
@@ -331,6 +364,7 @@ public final class SenderEndpoint: @unchecked Sendable {
 
     private func teardown(_ session: Session) {
         session.timeout?.cancel()
+        session.peerConfirmationNotice?.cancel()
         session.media?.cancel()
         session.media = nil
         if active === session {
@@ -362,6 +396,7 @@ public final class SenderEndpoint: @unchecked Sendable {
                 return
             }
             session.lastBindSeq = header.frameSeq
+            markPeerActive(session)
             if session.media !== connection {
                 session.media?.cancel()
                 session.media = connection
