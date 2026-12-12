@@ -23,6 +23,9 @@ struct ContentView: View {
                     Text(controller.status.title)
                         .accessibilityIdentifier("status")
                 }
+                if case let .iPadConfirmingCode(name, code) = controller.status {
+                    IPadConfirmingCodeRow(name: name, code: code)
+                }
                 LabeledContent("This Mac", value: controller.deviceName)
                 LabeledContent("Source", value: controller.sourceName)
             } header: {
@@ -72,6 +75,27 @@ struct ContentView: View {
         }
         .onAppear { controller.refreshPermission() }
         .onChange(of: appearance) { _, new in new.apply() }
+    }
+}
+
+/// This Mac still trusts the iPad, but the iPad no longer trusts this Mac and shows a pairing code.
+/// Show the same code here so the user can compare before tapping Codes Match on the iPad.
+private struct IPadConfirmingCodeRow: View {
+    let name: String
+    let code: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("“\(name)” no longer trusts this Mac and is showing a pairing code. Nothing is sent until you confirm it on the iPad.")
+                .foregroundStyle(.secondary)
+            Text(code)
+                .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                .accessibilityIdentifier("iPadPairingCode")
+            Text("If the iPad shows this same code, tap Codes Match on the iPad. If it shows a different code, tap Cancel on the iPad.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
     }
 }
 
