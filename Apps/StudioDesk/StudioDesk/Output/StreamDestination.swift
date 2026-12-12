@@ -65,6 +65,28 @@ nonisolated struct StreamDestination: Codable, Hashable, Sendable {
     }
 }
 
+/// Video bitrate of the stream sent to the destination. The program is always 1080p at 30 fps.
+nonisolated enum StreamBitrate: Int, Codable, CaseIterable, Identifiable, Sendable {
+    case mbps6 = 6_000_000
+    case mbps10 = 10_000_000
+    case mbps15 = 15_000_000
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .mbps6: "6 Mbps (Twitch)"
+        case .mbps10: "10 Mbps (YouTube 1080p)"
+        case .mbps15: "15 Mbps (best quality)"
+        }
+    }
+
+    /// Twitch recommends 6 Mbps at most; YouTube recommends 10 Mbps for 1080p.
+    static func recommended(for platform: StreamDestination.Platform) -> StreamBitrate {
+        platform == .twitch ? .mbps6 : .mbps10
+    }
+}
+
 /// Stream keys in the Keychain — the same audited store used for device identities.
 nonisolated struct StreamKeyStore: Sendable {
     let store: any SecureStore
