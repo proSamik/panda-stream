@@ -2,8 +2,8 @@
 //  Publisher.swift
 //  StudioDesk
 //
-//  RTMPS publishing with HaishinKit: H.264 High 1080p30, 6 Mbps CBR, keyframe every
-//  2 s, AAC 160 kbps (Twitch ingest guidance; YouTube accepts the same).
+//  RTMPS publishing with HaishinKit: H.264 High 1080p30 CBR at the bitrate chosen in
+//  Settings (6 Mbps for Twitch by default, 10 Mbps elsewhere), keyframe every 2 s, AAC 160 kbps.
 //  Frames go through bounded "newest wins" buffers — the render loop never waits.
 //  Reconnects with backoff when the connection drops.
 //
@@ -33,11 +33,13 @@ nonisolated final class Publisher: @unchecked Sendable {
     private struct VideoItem: @unchecked Sendable { let sample: CMSampleBuffer }
     private struct AudioItem: @unchecked Sendable { let buffer: AVAudioPCMBuffer; let time: AVAudioTime }
 
-    static let videoSettings = VideoCodecSettings(
-        videoSize: CGSize(width: 1_920, height: 1_080), bitRate: 6_000_000,
-        profileLevel: kVTProfileLevel_H264_High_AutoLevel as String, scalingMode: .trim, bitRateMode: .constant,
-        maxKeyFrameIntervalDuration: 2, allowFrameReordering: false, isLowLatencyRateControlEnabled: false,
-        isHardwareAcceleratedEnabled: true, expectedFrameRate: 30)
+    static func videoSettings(bitRate: Int) -> VideoCodecSettings {
+        VideoCodecSettings(
+            videoSize: CGSize(width: 1_920, height: 1_080), bitRate: bitRate,
+            profileLevel: kVTProfileLevel_H264_High_AutoLevel as String, scalingMode: .trim, bitRateMode: .constant,
+            maxKeyFrameIntervalDuration: 2, allowFrameReordering: false, isLowLatencyRateControlEnabled: false,
+            isHardwareAcceleratedEnabled: true, expectedFrameRate: 30)
+    }
     static let audioSettings = AudioCodecSettings(bitRate: 160_000)
 
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "StudioDesk", category: "publisher")
@@ -58,11 +60,11 @@ nonisolated final class Publisher: @unchecked Sendable {
 
     // MARK: - Lifecycle
 
-    func start(url: String, key: String) {
+    func start(url: String, key: String, bitRate: Int) {
         lock.withLock { wantsLive = true; storedStats = Stats() }
         let task = Task { [weak self] in
             guard let self else { return }
-            await run(url: url, key: key)
+            await run(url: url, key: key, bitRate: bitRate)
         }
         lock.withLock { tasks.append(task) }
     }
@@ -101,12 +103,12 @@ nonisolated final class Publisher: @unchecked Sendable {
 
     // MARK: - Private
 
-    private func run(url: String, key: String) async {
+    private func run(url: String, key: String, bitRate: Int) async {
         var attempt = 0
         while lock.withLock({ wantsLive }), !Task.isCancelled {
             report(.connecting)
             do {
-                try await connectAndPublish(url: url, key: key)
+                try await connectAndPublish(url: url, key: key, bitRate: bitRate)
                 attempt = 0
                 report(.live)
                 await waitUntilClosed()
@@ -121,10 +123,10 @@ nonisolated final class Publisher: @unchecked Sendable {
         }
     }
 
-    private func connectAndPublish(url: String, key: String) async throws {
+    private func connectAndPublish(url: String, key: String, bitRate: Int) async throws {
         let connection = RTMPConnection()
         let stream = RTMPStream(connection: connection)
-        try await stream.setVideoSettings(Self.videoSettings)
+        try await stream.setVideoSettings(Self.videoSettings(bitRate: bitRate))
         try await stream.setAudioSettings(Self.audioSettings)
         _ = try await connection.connect(url)
         _ = try await stream.publish(key)
