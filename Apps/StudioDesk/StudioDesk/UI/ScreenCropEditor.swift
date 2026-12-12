@@ -5,6 +5,8 @@
 //  Crop the Mac screen like in Subclip Live: drag a corner to resize, touch and hold
 //  inside, then drag to move. Drawn over the screen's thumbnail so you see exactly what
 //  will be streamed. Moving needs the hold so a swipe over the picture scrolls Settings.
+//  The hold is a UIKit long press: SwiftUI's LongPressGesture sequenced before a DragGesture
+//  kept the Settings list from scrolling when a swipe started on the picture (iPadOS 27).
 //
 
 import StudioProtocol
@@ -17,8 +19,8 @@ struct ScreenCropEditor: View {
 
     @State private var dragStart: NormalizedRect?
     @State private var moveStart: NormalizedRect?
-    /// True while the crop is held for moving (after the touch-and-hold); resets by itself.
-    @GestureState private var isMoving = false
+    /// True while the crop is held for moving (after the touch-and-hold).
+    @State private var isMoving = false
 
     /// How long to hold inside the crop before it moves. A quicker swipe scrolls Settings.
     static let moveHoldDuration = 0.25
@@ -40,9 +42,9 @@ struct ScreenCropEditor: View {
                     Rectangle()
                         .strokeBorder(isMoving ? Color.accentColor : .white, lineWidth: isMoving ? 3 : 2)
                         .frame(width: frame.width, height: frame.height)
+                        .overlay { HoldToDrag(minimumDuration: Self.moveHoldDuration,
+                                              began: beginMove, changed: { move(by: $0, in: size) }, ended: endMove) }
                         .offset(x: frame.minX, y: frame.minY)
-                        .contentShape(Rectangle())
-                        .gesture(move(size: size))
                     ForEach(Corner.allCases, id: \.self) { corner in
                         handle
                             .position(corner.point(in: frame))
@@ -82,28 +84,20 @@ struct ScreenCropEditor: View {
 
     /// Moving the whole crop: touch and hold, then drag. Without the hold the touch is left to
     /// the Settings list, so vertical swipes over the picture scroll instead of being swallowed.
-    private func move(size: CGSize) -> some Gesture {
-        LongPressGesture(minimumDuration: Self.moveHoldDuration)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .updating($isMoving) { value, state, _ in
-                if case .second(true, _) = value { state = true }
-            }
-            .onChanged { value in
-                switch value {
-                case .first:
-                    moveStart = nil   // a new touch: forget a move that a cancelled gesture left behind
-                case let .second(true, drag):
-                    let start = moveStart ?? crop.rect
-                    moveStart = start
-                    guard let drag else { return }
-                    let dx = drag.translation.width / size.width, dy = drag.translation.height / size.height
-                    crop.rect = ScreenCrop.clamped(NormalizedRect(x: start.x + dx, y: start.y + dy,
-                                                                  width: start.width, height: start.height))
-                default:
-                    break
-                }
-            }
-            .onEnded { _ in moveStart = nil }
+    private func beginMove() {
+        moveStart = crop.rect
+        isMoving = true
+    }
+
+    private func move(by translation: CGSize, in size: CGSize) {
+        guard let start = moveStart, size.width > 0, size.height > 0 else { return }
+        let dx = translation.width / size.width, dy = translation.height / size.height
+        crop.rect = ScreenCrop.clamped(NormalizedRect(x: start.x + dx, y: start.y + dy, width: start.width, height: start.height))
+    }
+
+    private func endMove() {
+        moveStart = nil
+        isMoving = false
     }
 
     /// Corner drag (the handles are small, so they respond at once): start rect + translation → new rect.
@@ -116,5 +110,57 @@ struct ScreenCropEditor: View {
                 crop.rect = ScreenCrop.clamped(next)
             }
             .onEnded { _ in dragStart = nil }
+    }
+}
+
+/// Touch and hold, then drag, as a UIKit long press. Moving the finger before the hold ends makes
+/// the long press fail, so the enclosing list's own pan scrolls; after the hold the long press has
+/// begun and keeps the touch, reporting the drag. The translation is measured in window
+/// coordinates because this view moves with the crop while it is dragged.
+private struct HoldToDrag: UIViewRepresentable {
+    let minimumDuration: TimeInterval
+    let began: () -> Void
+    let changed: (CGSize) -> Void
+    let ended: () -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        let recognizer = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handle(_:)))
+        recognizer.minimumPressDuration = minimumDuration
+        recognizer.allowableMovement = 10
+        view.addGestureRecognizer(recognizer)
+        view.accessibilityIdentifier = "screenCropMoveArea"
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.parent = self
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    final class Coordinator: NSObject {
+        var parent: HoldToDrag
+        private var start = CGPoint.zero
+
+        init(parent: HoldToDrag) {
+            self.parent = parent
+        }
+
+        @objc func handle(_ recognizer: UILongPressGestureRecognizer) {
+            let point = recognizer.location(in: nil)
+            switch recognizer.state {
+            case .began:
+                start = point
+                parent.began()
+            case .changed:
+                parent.changed(CGSize(width: point.x - start.x, height: point.y - start.y))
+            case .ended, .cancelled, .failed:
+                parent.ended()
+            default:
+                break
+            }
+        }
     }
 }
