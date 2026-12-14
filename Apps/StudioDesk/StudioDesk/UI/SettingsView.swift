@@ -120,7 +120,20 @@ struct SettingsView: View {
 
                 DiagnosticsSection()
 
+                Section {
+                    Link(destination: URL(string: "https://github.com/proSamik/panda-stream/releases/latest")!) {
+                        Label("Get Panda Stream Sender for Mac", systemImage: "laptopcomputer.and.arrow.down")
+                    }
+                } header: {
+                    Text("Mac App")
+                } footer: {
+                    Text("Panda Stream Sender captures your Mac's screen, camera and sound and sends them to this iPad. Download it on your Mac from the latest release.")
+                }
+
                 Section("About") {
+                    Link(destination: URL(string: "https://github.com/proSamik/panda-stream")!) {
+                        Label("Source Code on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
                     LabeledContent("License", value: "GNU AGPL-3.0")
                     Text("Panda Stream is open source. No analytics, no tracking. Google sign-in is optional. It only checks your stream and creates, chats in and ends your YouTube live events.")
                         .font(.caption).foregroundStyle(.secondary)
